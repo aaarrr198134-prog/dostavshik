@@ -59,6 +59,8 @@ svg.i{width:1.4em;height:1.4em;fill:none;stroke:currentColor;stroke-width:2.6;st
 #bbot{width:min(620px,100%);justify-self:center;display:grid;gap:9px}#bline{justify-self:center;text-align:center;font-weight:600;font-size:16px;padding:8px 16px;max-width:100%}#bline .bar{height:6px;margin-top:5px}#bline .bar.off{display:none}
 #call{position:relative;min-height:66px;font-size:22px}#bn{background:var(--red);color:#fff;border-radius:20px;min-width:32px;height:32px;display:grid;place-items:center;font-size:18px;padding:0 9px}#call.ring{animation:ring .5s 2}@keyframes ring{20%{transform:rotate(-1.6deg)}40%{transform:rotate(1.6deg)}60%{transform:rotate(-1.2deg)}80%{transform:rotate(1.2deg)}}
 #bacts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}#bacts .big{flex-direction:column;gap:3px;font-size:clamp(12px,3.3vw,16px);letter-spacing:-.01em;padding:8px 0;min-height:64px;font-weight:700}#bacts .on{background:var(--ink);color:#fff}
+/* износ одежды */
+.grow.bad .bar i{background:var(--red)}.grow.bad span{color:#b01f35}.buy.alt{background:#efe5d2;margin-top:0}.up .grow+.buy{margin-top:0}.dot1{position:relative}.dot1::after{content:"!";position:absolute;top:-5px;right:-3px;width:21px;height:21px;border-radius:50%;background:var(--red);color:#fff;font:900 14px/21px Rubik,Arial,sans-serif;text-align:center}.tabs .dot1::after{top:-3px;right:0}
 /* копилка */
 .goalb{display:grid;grid-template-columns:auto 1fr auto;gap:3px 8px;align-items:center;text-align:left;min-height:46px;font-size:14px;font-weight:600;padding:6px 12px;color:var(--ink)}.goalb b{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}.goalb .bar{grid-column:1/-1;height:7px}.goalb .bar i{background:var(--sun)}.goalb.ready{background:var(--sun)}
 #btop .goalb{grid-column:1/-1;width:min(460px,100%)}.acts .goalb{grid-column:1/-1}#eve .goalb{width:100%;background:#fff;margin:0 0 12px;box-shadow:0 3px 0 rgba(36,29,61,.25)}
@@ -245,7 +247,7 @@ h3{margin:16px 0 8px;font-size:18px;font-weight:800}#tk{display:grid;grid-templa
 <div id="load"><div><p>Доставщик</p><button id="begin" class="big" hidden>Начать</button></div></div>
 <script>const LAZY = { room: "base-room.js?v=788a7b68", folk: "base-folk.js?v=f1559eaf", wear: "base-wear.js?v=2809dd17", old: "base-old.js?v=78136526", city: "base-city.js?v=f5e90063", mtb: "base-mtb.js?v=70dded79", road: "base-road.js?v=e3c05f06", cargo: "base-cargo.js?v=635e47e9", e: "base-e.js?v=21a7e5af" }; // тяжёлая графика базы, грузится в фоне</script>
 <script src="three.min.js?v=bcc356a2"></script>
-<script src="world.js?v=db0f3c9b"></script>
+<script src="world.js?v=2fbeae40"></script>
 <script src="sound.js?v=c8cfbf62"></script>
 <script src="style.js?v=b40254ff"></script>
 <script src="story.js?v=4f897437"></script>
@@ -256,7 +258,7 @@ h3{margin:16px 0 8px;font-size:18px;font-weight:800}#tk{display:grid;grid-templa
 <script src="config.js?v=2211dcef"></script>
 <script src="account.js?v=c848beaf"></script>
 <script src="goal.js?v=f43135b8"></script>
-<script src="day.js?v=7e6ab9dd"></script>
-<script src="game.js?v=6946c2ac"></script>
+<script src="day.js?v=4345f63b"></script>
+<script src="game.js?v=9810cebe"></script>
 </body>
 </html>

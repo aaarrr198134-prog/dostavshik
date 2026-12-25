@@ -618,17 +618,17 @@ const World = (() => {
     // перекраска одежды: исходный цвет детали -> цвет вещи
     const tint = (m, map) => { const g = m.geometry.attributes.color, o = m.userData.base || (m.userData.base = g.array.slice()), a = o.slice(), L = Object.entries(map).map(([k, v]) => [new T.Color(k), new T.Color(v)]); for (let i = 0; i < a.length; i += 3) for (const [B, N] of L) if (Math.abs(o[i] - B.r) + Math.abs(o[i + 1] - B.g) + Math.abs(o[i + 2] - B.b) < .004) { a[i] = N.r; a[i + 1] = N.g; a[i + 2] = N.b; break; } g.array.set(a); g.needsUpdate = true; };
     const wear = w => { const m = { '#1f5f66': w.top, '#e4e4e0': w.head, '#262a33': w.legs, '#252a33': w.short ? '#d9a57e' : w.legs, '#d5d3cc': w.feet }; for (const q of [body, a1, a2, l1, l2]) tint(q, m); vis.visible = w.kit.head == 'h1' || w.kit.head == 'h3'; fin.visible = w.kit.head == 'h2'; };
-    const arm = cached(own('arm'), b => { b.add(S.cap, C.top, 0, .02, .06, .21, .68, .21, -Math.PI / 2); b.add(S.cap, C.ninja ? C.top : C.skin, 0, 0, -.5, .15, .5, .15, -Math.PI / 2); b.add(S.ball, '#1b1c20', 0, 0, -1.0, .2, .18, .22); });
+    const arm = cached(own('arm') + (P?.type == 'foot' ? 'w' : ''), b => { b.add(S.cap, C.top, 0, .02, .06, .21, .68, .21, -Math.PI / 2); if (P?.type == 'foot') { b.add(S.cap, C.top, 0, .02, -.42, .19, .26, .19, -Math.PI / 2 + .4); b.add(S.cap, C.skin, 0, .1, -.56, .15, .42, .15, -Math.PI / 2 + .4); b.add(S.ball, '#1b1c20', 0, .29, -.97, .17, .16, .22); return; } b.add(S.cap, C.ninja ? C.top : C.skin, 0, 0, -.5, .15, .5, .15, -Math.PI / 2); b.add(S.ball, '#1b1c20', 0, 0, -1.0, .2, .18, .22); });
     const a1 = mesh(arm), a2 = mesh(P ? arm : arm.clone()); a1.position.set(.48, .82, -.05); a2.position.set(-.48, .82, -.05); body.add(a1, a2);
     const vis = mesh(cached('visor', b => { b.rbox('#15161a', 0, 1.24, -.36, .46, .05, .26, .08, .02); b.add(S.ball, '#fff3c4', 0, 1.4, -.36, .14, .12, .1, 0, 0, 0, K.lamp); })), fin = mesh(cached('hfin', b => b.add(S.ball, '#15161a', 0, 1.31, .2, .32, .3, .6))); vis.visible = fin.visible = false; body.add(vis, fin);
     const leg = cached(own('cleg'), b => { b.add(S.cap, C.legs, 0, -.42, 0, .28, .52, .3); b.add(S.cap, C.shin, 0, -.76, 0, .24, .5, .26); b.rbox(C.feet, 0, -.88, -.08, .2, .15, .48, .08, .04); });
     const l1 = mesh(leg), l2 = mesh(P ? leg : leg.clone()); l1.position.set(.24, 1.35, .3); l2.position.set(-.24, 1.35, .3); man.add(l1, l2);
     // звёздочки над головой после падения
     const stars = new T.Group(); for (let i = 0; i < 3; i++) { const q = mesh(cached('star', b => { b.add(S.box, '#ffd21f', 0, -.12, 0, .1, .24, .06, 0, 0, 0, K.lamp); for (const a of [1.05, -1.05]) b.add(S.box, '#ffd21f', -Math.sin(a) * -.12, -Math.cos(a) * .12, 0, .1, .24, .06, 0, 0, a, K.lamp); }), matObj, false); q.position.set(Math.cos(i * 2.09) * .42, 0, Math.sin(i * 2.09) * .42); stars.add(q); } stars.visible = false; root.add(stars);
-    let ph = 0, carry = 0, fall = null; const E = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, L = (a, b, k) => a + (b - a) * k;
+    let ph = 0, carry = 0, stride = 0, fall = null; const E = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, L = (a, b, k) => a + (b - a) * k;
     // падение по времени k от 0 до 1: полёт, лежит, встаёт, поднимает транспорт, садится
     function crash(dt) {
-      const f = fall; f.t += dt; const k = Math.min(1, f.t / f.T), s = f.side, fly = E(0, .2, k), up = E(.42, .58, k), lift = E(.62, .8, k), on = E(.84, 1, k), foot = way == 'foot', flip = f.kind == 'flip', bend = E(.58, .66, k) * (1 - E(.72, .84, k));
+      const f = fall; f.t += dt; const k = Math.min(1, f.t / f.T), s = f.side, fly = E(0, .2, k), up = E(.42, .58, k), lift = E(.62, .8, k), on = E(.84, 1, k), foot = way == 'foot', flip = f.kind == 'flip', bend = E(.58, .66, k) * (1 - E(.72, .84, k)), hang = foot ? -1.64 : -.15;
       const far = flip ? 1.9 : f.kind == 'shove' ? .7 : 1.15, side = flip ? .1 : f.kind == 'shove' ? 1.5 : .85, arc = Math.sin(Math.min(1, k / .2) * Math.PI) * (flip ? 1.15 : .7);
       // транспорт валится набок и скользит, потом его поднимают
       const down = fly * (1 - lift), nose = flip ? Math.sin(Math.min(1, k / .18) * Math.PI) * .9 : 0; bike.position.set(s * .25 * down, .12 * down, -.35 * down); bike.rotation.set(-nose, s * .5 * down, s * 1.38 * down, 'YXZ');
@@ -638,9 +638,9 @@ const World = (() => {
       man.position.set(px, .3 * lie + arc, pz); man.rotation.set(-(flip ? L(0, 1.5 + (1 - fly) * 0, fly) + (k < .2 ? Math.sin(fly * Math.PI) * 1.8 : 0) : 1.42 * fly) * (1 - up) - .75 * bend, s * L(.9 * fly, -1.25, walk) * (1 - on), (f.kind == 'shove' && k < .2 ? s * fly * 5.2 * (1 - fly) : 0));
       const rideY = way == 'kick' || way == 'stand' ? 1.27 : 1.35, sh = Math.sin(f.t * 16) * .22 * (E(.24, .3, k) - E(.5, .58, k)); body.position.set(0, L(rideY, .87, fly * (1 - on)), L(.35, 0, fly * (1 - on))); body.rotation.set(L(-.45, -.55 * bend, fly) * 1, sh, 0);
       const st = Math.sin(f.t * 11) * (E(.56, .6, k) - E(.66, .7, k)) * .6; l1.position.set(.24, L(rideY, .87, fly * (1 - on)), L(.3, 0, fly * (1 - on))); l2.position.set(-.24, l1.position.y, l1.position.z); l1.rotation.set(.35 * lie + st + .5 * on * (way == 'bike' ? 1 : 0), 0, .28 * lie); l2.rotation.set(-.3 * lie - st + .5 * on * (way == 'bike' ? 1 : 0), 0, -.28 * lie);
-      a1.rotation.set(L(-.15, 1.5, lie) + bend * -.5, 0, lie * .9); a2.rotation.set(L(-.15, 1.3, lie) + bend * -.5, 0, -lie * .9); if (foot) bike.visible = false;
+      a1.rotation.set(L(hang, 1.5, lie) + bend * (foot ? 0 : -.5), 0, lie * .9); a2.rotation.set(L(hang, 1.3, lie) + bend * (foot ? 0 : -.5), 0, -lie * .9); if (foot) bike.visible = false;
       stars.visible = k > .22 && k < .6; if (stars.visible) { stars.rotation.y = f.t * 5; stars.position.set(px * L(1, 1, up) - 0, L(.95, 2.75, up), pz - 1.45 * (1 - up)); }
-      if (k >= 1) { fall = null; stars.visible = false; man.position.set(0, 0, 0); man.rotation.set(0, 0, 0); a1.rotation.set(-.15, 0, 0); a2.rotation.set(-.15, 0, 0); l1.rotation.set(0, 0, 0); l2.rotation.set(0, 0, 0); body.rotation.set(0, 0, 0); bike.rotation.set(0, 0, 0); }
+      if (k >= 1) { fall = null; stars.visible = false; man.position.set(0, 0, 0); man.rotation.set(0, 0, 0); a1.rotation.set(hang, 0, 0); a2.rotation.set(hang, 0, 0); l1.rotation.set(0, 0, 0); l2.rotation.set(0, 0, 0); body.rotation.set(0, 0, 0); bike.rotation.set(0, 0, 0); }
     }
     root.userData = {
       paint, wear, shape(f) { man.scale.x = 1 + .42 * f; body.scale.z = 1 + .2 * f; }, // f: полнота
@@ -649,13 +649,14 @@ const World = (() => {
         if (fall) { root.rotation.z = 0; crash(dt); return; }
         const foot = way == 'foot', low = way == 'kick' || way == 'stand'; if (foot) carrying = true;
         ph += dt * (foot ? speed * 3.1 : carrying ? 9 : Math.min(12, 2 + speed * .85)) * (speed > .2 ? 1 : 0);
-        carry += ((carrying ? 1 : 0) - carry) * Math.min(1, dt * 9); if (foot) carry = 1;
+        carry += ((carrying ? 1 : 0) - carry) * Math.min(1, dt * 9); if (foot) { carry = 1; stride += (Math.min(1, speed / 1.2) - stride) * Math.min(1, dt * 8); } const step = foot ? Math.sin(ph) * stride : 0; // stride: на месте руки и ноги опущены
         w1.rotation.x = w2.rotation.x -= carrying ? 0 : speed * dt / (low ? .26 : way == 'seat' ? .4 : .62);
         bike.position.set(.72 * carry, .95 * carry, .1 * carry); bike.rotation.set(0, 0, -.55 * carry); man.position.set(0, 0, 0); man.rotation.set(0, 0, 0); body.rotation.y = 0;
         root.rotation.z = lean * (1 - carry);
         const up = carry; body.position.set(0, 1.35 - .5 * up + Math.abs(Math.sin(ph)) * .06 * (up || .3), .35 - .3 * up); body.rotation.x = -.55 * (1 - up);
-        for (const [l, s] of [[l1, 1], [l2, -1]]) { l.position.y = 1.35 - .5 * up; l.position.z = .3 - .25 * up; l.rotation.set(up > .5 ? Math.sin(ph) * .7 * s : .55 + Math.sin(ph) * .42 * s, 0, 0); }
-        a1.rotation.set(up > .5 ? foot ? .9 + Math.sin(ph) * .5 : .9 : -.15, 0, 0); a2.rotation.set(up > .5 ? foot ? .9 - Math.sin(ph) * .5 : -.9 + Math.sin(ph) * .4 : -.15, 0, 0); if (foot) for (const a of [a1, a2]) a.rotation.x += .65;
+        for (const [l, s] of [[l1, 1], [l2, -1]]) { l.position.y = 1.35 - .5 * up; l.position.z = .3 - .25 * up; l.rotation.set(foot ? step * .62 * s : up > .5 ? Math.sin(ph) * .7 * s : .55 + Math.sin(ph) * .42 * s, 0, 0); }
+        a1.rotation.set(up > .5 ? .9 : -.15, 0, 0); a2.rotation.set(up > .5 ? -.9 + Math.sin(ph) * .4 : -.15, 0, 0);
+        if (foot) { a1.rotation.set(-1.64 - step * .4, -.09, 0); a2.rotation.set(-1.64 + step * .4, .09, 0); body.rotation.y = step * .07; body.position.y = 1.35 - .5 + Math.abs(Math.cos(ph)) * .05 * stride; } // руки висят вдоль тела и качаются навстречу ногам
         if (way == 'seat' && up <= .5) { // сидит на мопеде, ноги на подножке
           body.position.set(0, 1.1, .32); body.rotation.x = -.16; for (const [l, s] of [[l1, 1], [l2, -1]]) { l.position.set(.2 * s, 1.12, .2); l.rotation.set(1.12, 0, .1 * s); } a1.rotation.x = a2.rotation.x = -.32;
         } else if (low && up <= .5) { // стоит на деке, на простом самокате отталкивается ногой

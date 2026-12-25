@@ -102,7 +102,7 @@ const Day = g => {
     ride(dt, fast, boost, carry) { // время и силы в дороге; true, когда смена только что закончилась
       const d = D(), was = d.clock; d.clock = Math.min(LEN, d.clock + dt); if (fast) { const b = g.save.bike; add('sta', -dt * (.28 + (boost ? 1.5 : 0) + (carry ? 1.1 : 0)) * (b == 'old' ? 1.15 : b == 'e' ? .6 : 1) * (1 - g.save.hero.stam * .1) * (1 - g.gear().sta) * (snowy() || d.clock > LEN * .75 ? 1 - g.gear().warm : 1)); } if (fast && d.sta < 15) add('psy', -.12 * dt); return was < LEN && d.clock >= LEN;
     },
-    done(ok, clean, rain) { const d = D(); d.o++; d.ok += +ok; add('psy', (ok ? 3 : -7) + (clean ? 2 : 0) - 4 - (rain ? 2 : 0)); },
+    done(ok, clean, rain) { const d = D(); d.o++; d.ok += +ok; add('psy', (ok ? 3 : -7) + (clean ? 2 : 0) - 4 - (rain ? 2 : 0) - g.gear().torn * 2); },
     click(b) { // нажатия на базе; true, если кнопка наша
       const s = b.dataset; if (b.id == 'call') phone(true); else if (b.id == 'px') phone(false); else if (s.pt) { tab = s.pt; view = null; draw(); }
       else if (s.pv) { view = inbox.find(m => m.id == s.pv) || null; if (view) view.seen = 1; draw(); } else if (s.pno) { inbox = inbox.filter(m => m.id != s.pno); view = null; draw(); }
