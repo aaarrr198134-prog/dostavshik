@@ -23,12 +23,15 @@ const Day = g => {
   const held = () => ['shop', 'goal', 'pau', 'rules', 'eve', 'how', 'pick'].some(id => !$(id).hidden);
 
   const met = () => g.save.story.includes('new'); // с Аней знакомимся в сюжете
+  let pal = Math.random() < .5, palT = 0; // Аня то на базе, то на заказах: palT отмечает по часам смены, когда это изменится
+  const palIn = () => met() && !!pal && !D().eve, turnPal = () => { pal = !pal; palT = D().clock + (pal ? 40 + Math.random() * 45 : 55 + Math.random() * 80); };
+  function anya(quiet) { if (act?.k == 'talk') return; if (palT > D().clock + 140) palT = 0; let f = 0; while (D().clock >= palT && f++ < 9) { const at = palT; turnPal(); if (at) palT += at - D().clock; } if (f && !quiet && palIn() && noteT <= 0 && !act) say('Аня заехала на базу', 3); }
 
   // ---------- база ----------
-  const state = () => ({ act: act?.k || 'wait', k: act ? act.p : 0, clock: D().clock / LEN, news: inbox.length, fat: 1 - g.fit(), look: g.look(), top: g.look().top, hp: g.save.hp, bike: g.save.bike, psy: D().psy, anya: met() });
+  const state = () => ({ act: act?.k || 'wait', k: act ? act.p : 0, clock: D().clock / LEN, news: inbox.length, fat: 1 - g.fit(), look: g.look(), top: g.look().top, hp: g.save.hp, bike: g.save.bike, psy: D().psy, anya: palIn() });
   function enter(morning) {
     act = null; view = null; inbox = []; wait = morning ? 4 : 3 + Math.random() * 3; tab = 'in'; endT = 0; note = ''; if (D().eve) return evening(); if (D().psy <= 0) return evening(true); if (over()) return evening();
-    g.mode = 'base'; $('splat').classList.remove('on'); if (!Story.on) Story.live(Story.hub(state)); g.go('base'); if (morning) say(`Доброе утро! Начался день ${D().n}`, 5); ui(true);
+    if (morning) { pal = Math.random() < .5; palT = 0; } anya(true); g.mode = 'base'; $('splat').classList.remove('on'); if (!Story.on) Story.live(Story.hub(state)); g.go('base'); if (morning) say(`Доброе утро! Начался день ${D().n}`, 5); ui(true);
     if (!g.save.seen.day) { g.save.seen.day = 1; $('rules').hidden = false; }
   }
   function stopAct() { if (!act) return; if (act.food) give(1 - act.p); if (act.k == 'box' || act.psy) g.keep(); act = null; ui(true); }
@@ -36,7 +39,7 @@ const Day = g => {
   function begin(o, k, food) { stopAct(); noteT = 0; act = { ...o, k, food, p: 0 }; ui(true); }
   function tick(dt) {
     if (held()) return; const d = D(), real = dt; if (act?.min) dt *= Math.max(1, act.min / 1.2 / act.t); // за едой, делами и ремонтом часы бегут быстрее
-    d.clock = Math.min(LEN, d.clock + dt); for (const k in cool) cool[k] -= dt; if (noteT > 0) noteT -= real;
+    d.clock = Math.min(LEN, d.clock + dt); for (const k in cool) cool[k] -= dt; if (noteT > 0) noteT -= real; anya();
     if (!act) add('sta', .08 * dt); else if (act.k == 'rest') { add('sta', 1.5 * dt); add('psy', .12 * dt); if (d.sta >= MAX() && d.psy >= 100) stopAct(); }
     else { const q = Math.min(1 - act.p, real / act.t); give(q); act.p += q; if (act.p >= .999) { const a = act; act = null; if (a.m) { g.save.money += a.m; d.m += a.m; } if (a.fix) { say(`Готово: ${g.rideName()} цел на ${Math.round(g.save.hp)}%`); Sound.buy(); } else if (!a.food) { cool[a.k] = 110; say(`${a.n}: готово. ${cap(eff(a))}`); } else say(`Вкусно! ${cap(eff(a))}`); Sound.coin(2); g.store(); } }
     if (d.clock >= LEN) { if (!endT) { inbox = []; view = null; $('phone').hidden = true; say('21:00. Смена закончилась', 9); Sound.bell(); } if ((endT += real) > 2) evening(); }
@@ -52,7 +55,7 @@ const Day = g => {
   const theme = () => snowy() ? 'winter' : pick(D().clock / LEN > .8 ? ['night', 'night', 'old', 'sunset'] : ['old', 'sunset']); // район заказа; свет зависит от часов, а не от района
   const district = n => snowy() ? 'winter' : D().clock / LEN > .84 || D().eve ? 'night' : n % 2 ? 'sunset' : 'old';
   const dusk = () => { const c = D().clock / LEN, k = Math.max(0, Math.min(1, (c - .6) / .2)), n = Math.max(0, Math.min(1, (c - .78) / .1)); return `<rect width="120" height="84" fill="#ff8a4a" opacity="${(.32 * k * (1 - n)).toFixed(2)}"/><rect width="120" height="84" fill="#141a4a" opacity="${(.58 * n).toFixed(2)}"/>`; }; // на картинке заказа тоже видно время
-  const status = () => noteT > 0 ? note : act ? act.k == 'rest' ? 'Костя отдыхает на диване' : act.food ? `${act.n}: Костя ест` : act.n : g.ready() ? 'Копилка полная! Аня ждёт поездку на море' : inbox.length ? 'Пришёл заказ. Открой телефон' : D().sta < 30 ? 'Сил мало. Поешь или отдохни' : D().psy < 30 ? 'На душе тяжело. Помогут отдых и полезные дела' : 'Ждём новый заказ';
+  const status = () => noteT > 0 ? note : act ? act.k == 'rest' ? g.nick() + ' отдыхает на диване' : act.food ? `${act.n}: ${g.nick()} ест` : act.n : g.ready() ? 'Копилка полная! Аня ждёт поездку на море' : inbox.length ? 'Пришёл заказ. Открой телефон' : D().sta < 30 ? 'Сил мало. Поешь или отдохни' : D().psy < 30 ? 'На душе тяжело. Помогут отдых и полезные дела' : 'Ждём новый заказ';
   function ui(force) {
     const d = D(), s = Math.floor(d.clock); g.put('bd', 'День ' + d.n); g.put('bt', hm()); g.fill('bp', d.clock / LEN); g.put('bm', rub(g.save.money)); g.put('bs', status()); bars('b'); const work = act && act.k != 'rest'; $('ba').parentNode.hidden = !work; if (work) g.fill('ba', act.p); const n = String(inbox.length || ''); g.put('bn', n); $('bn').hidden = !n; $('brest').classList.toggle('on', act?.k == 'rest');
     if (s != sec || force) { sec = s; if (!$('phone').hidden) { $('pt').textContent = hm(); if (force) draw(); else for (const m of inbox) { const e = document.querySelector(`[data-left="${m.id}"]`); if (e) e.textContent = mmss(m.t); } } }
@@ -60,25 +63,25 @@ const Day = g => {
   function bars(p) { const d = D(); g.fill(p + 'sta', Math.min(1, d.sta / MAX())); g.fill(p + 'psy', d.psy / 100); for (const k of ['sta', 'psy']) { const e = $(p + k).parentNode; e.classList.toggle('bad', d[k] < 30); } if (p == 'b') { g.put('bstan', Math.round(d.sta)); g.put('bpsyn', Math.round(d.psy)); } }
 
   // ---------- телефон ----------
-  function phone(open) { $('phone').hidden = !open; if (open) { tab = 'in'; view = null; $('pt').textContent = hm(); draw(); } }
+  function phone(open) { $('phone').hidden = !open; if (open) { document.querySelector('[data-pt=me]').textContent = g.nick(); tab = 'in'; view = null; $('pt').textContent = hm(); draw(); } }
   function draw() {
     document.querySelectorAll('[data-pt]').forEach(e => e.setAttribute('aria-pressed', e.dataset.pt == tab)); let h = ''; const T0 = World.THEMES, d = D();
     if (tab == 'in' && view) { const o = view.o, weak = d.sta < 8;
       h = `<button class="link pb" data-pv="0">Все заказы</button><div class="ppic"><svg viewBox="0 0 120 84" preserveAspectRatio="xMidYMid slice">${g.SCN[o.theme]}${dusk()}</svg><span>${o.kind}</span>${o.rain ? '<span class="wet">Дождь</span>' : ''}</div><h3>${o.who}</h3><p>Везём: ${o.what}.</p><dl><dt>Куда</dt><dd>${g.addr(o)}</dd><dt>Район</dt><dd>${T0[o.theme].name}</dd><dt>Ехать</dt><dd>${o.n * 45} м</dd><dt>Довезти за</dt><dd>${mmss(o.limit)}</dd><dt>Оплата</dt><dd>${rub(o.pay)}</dd><dt>Чаевые</dt><dd class="t">до ${rub(o.tip)}</dd></dl>${weak ? '<p class="warnp">Нет сил ехать. Поешь или отдохни на диване.</p>' : ''}<div class="pact"><button class="buy" data-pno="${view.id}">Отказаться</button><button class="buy y" data-pyes="${view.id}" ${weak ? 'disabled' : ''}>Принять</button></div><p class="pleft">Ответить за <b data-left="${view.id}">${mmss(view.t)}</b></p>`; }
     else if (tab == 'in') h = inbox.length ? inbox.map(m => `<button class="msg" data-pv="${m.id}"><span class="dot ${m.seen ? '' : 'new'}"></span><span><b>Новый заказ: ${m.o.who}</b><small>${m.o.kind}, ${m.o.n * 45} м${m.o.rain ? ', дождь' : ''}</small></span><span class="pr"><b>${rub(m.o.pay)}</b><small data-left="${m.id}">${mmss(m.t)}</small></span></button>`).join('') : `<div class="none">${svg('M4 13h4l2 3h4l2-3h4M4 13l3-8h10l3 8v6H4z')}<p>Пока тихо. Новый заказ придёт с минуты на минуту.</p></div>`;
     else if (tab == 'task') h = '<p>За выполненное задание починят транспорт бесплатно.</p>' + g.tasks();
-    else h = `<div class="vit"><span>Стамина</span><b>${Math.round(d.sta)} из ${MAX()}</b><div class="bar"><i style="transform:scaleX(${Math.min(1, d.sta / MAX())})"></i></div><p>Тратится в дороге, на рывках быстрее. Мало стамины: Костя едет медленнее, рывок копится дольше, а на душе тяжелее.</p></div><div class="vit"><span>Психологическое здоровье</span><b>${Math.round(d.psy)} из 100</b><div class="bar psy"><i style="transform:scaleX(${d.psy / 100})"></i></div><p>Падает от столкновений, опозданий и усталости. Ниже 30 чаевые меньше на треть, а на нуле Костя уходит домой.</p></div><dl><dt>Заказов сегодня</dt><dd>${d.o}</dd><dt>Вовремя</dt><dd>${d.ok}</dd><dt>Заработано сегодня</dt><dd>${rub(d.m)}</dd></dl>`;
+    else h = `<div class="vit"><span>Стамина</span><b>${Math.round(d.sta)} из ${MAX()}</b><div class="bar"><i style="transform:scaleX(${Math.min(1, d.sta / MAX())})"></i></div><p>Тратится в дороге, на рывках быстрее. Мало стамины: ход медленнее, рывок копится дольше, а на душе тяжелее.</p></div><div class="vit"><span>Психологическое здоровье</span><b>${Math.round(d.psy)} из 100</b><div class="bar psy"><i style="transform:scaleX(${d.psy / 100})"></i></div><p>Падает от столкновений, опозданий и усталости. Ниже 30 чаевые меньше на треть, а на нуле ${esc(g.nick())} уходит домой.</p></div><dl><dt>Заказов сегодня</dt><dd>${d.o}</dd><dt>Вовремя</dt><dd>${d.ok}</dd><dt>Заработано сегодня</dt><dd>${rub(d.m)}</dd></dl>`;
     $('pc').innerHTML = h; $('pc').scrollTop = 0;
   }
   function menu(kind) { // еда или полезные дела
     $('pick').hidden = false; $('kh').textContent = kind == 'food' ? 'Поесть' : 'Полезное дело'; $('kc').textContent = rub(g.save.money);
-    $('kl').innerHTML = kind == 'food' ? FOOD.map(f => `<button data-food="${f.k}" ${g.save.money < f.c ? 'disabled' : ''}><span>${f.n}<small>${cap(eff(f))}</small></span><b>${rub(f.c)}<small>${f.min} мин</small></b></button>`).join('') : DEEDS.filter(f => f.k != 'talk' || met()).map(f => { const c = cool[f.k] > 0; return `<button data-deed="${f.k}" ${c ? 'disabled' : ''}><span>${f.n}<small>${c ? 'Уже сделано, загляни попозже' : f.d}</small></span><b>${c ? '' : cap(eff(f)).replace(/, /g, '<br>') + `<small>${f.min} мин</small>`}</b></button>`; }).join('');
+    $('kl').innerHTML = kind == 'food' ? FOOD.map(f => `<button data-food="${f.k}" ${g.save.money < f.c ? 'disabled' : ''}><span>${f.n}<small>${cap(eff(f))}</small></span><b>${rub(f.c)}<small>${f.min} мин</small></b></button>`).join('') : DEEDS.filter(f => f.k != 'talk' || met()).map(f => { const away = f.k == 'talk' && !palIn(), c = cool[f.k] > 0 || away; return `<button data-deed="${f.k}" ${c ? 'disabled' : ''}><span>${f.n}<small>${away ? 'Сейчас она на заказе, загляни попозже' : c ? 'Уже сделано, загляни попозже' : f.d}</small></span><b>${c ? '' : cap(eff(f)).replace(/, /g, '<br>') + `<small>${f.min} мин</small>`}</b></button>`; }).join('');
   }
 
   // ---------- вечер ----------
   function evening(burn) {
     const d = D(), s = g.save; if (act) { act = null; } $('phone').hidden = $('pick').hidden = true; if (burn) d.burn = 1; d.eve = 1; g.mode = 'base'; if (!Story.on) Story.live(Story.hub(state)); g.store(); g.go('eve');
-    $('eh').textContent = d.burn ? 'Костя выгорел' : `День ${d.n} закончен`; $('ep').textContent = d.burn ? 'Сил радоваться не осталось, и он ушёл со смены раньше. Вечером надо отдохнуть как следует.' : 'Смена закончилась в 21:00.';
+    $('eh').textContent = d.burn ? g.nick() + ' выгорел' : `День ${d.n} закончен`; $('ep').textContent = d.burn ? 'Сил радоваться не осталось, и он ушёл со смены раньше. Вечером надо отдохнуть как следует.' : 'Смена закончилась в 21:00.';
     $('es').innerHTML = [[d.o, 'заказов'], [d.ok, 'вовремя'], [rub(d.m), 'заработано'], [Math.round(d.psy), 'психика']].map(([a, b]) => `<div><b>${a}</b>${b}</div>`).join('');
     $('el').innerHTML = EVE.map(e => { const no = s.money < e.c; return `<button data-eve="${e.k}" ${no ? 'disabled' : ''}>${svg(e.i)}<span>${e.n}<small>${e.d}</small><small class="ef">Психика +${e.psy}${e.form ? `, предел стамины +${d.form >= 30 ? 0 : e.form}` : ''}${e.next ? `, стамина утром ${e.next > 0 ? '+' : '−'}${Math.abs(e.next)}` : ''}</small></span><b>${e.c ? rub(e.c) : 'Бесплатно'}</b></button>`; }).join('');
   }
@@ -92,7 +95,7 @@ const Day = g => {
     LEN, hm, theme, district, enter, tick, bars, phone, get over() { return over(); }, get inbox() { return inbox; }, arrive,
     get left() { return LEN - D().clock; },
     spend(min) { const d = D(); d.clock = Math.min(LEN, d.clock + min / 1.2); if (g.mode == 'base') ui(true); }, // время уходит сразу
-    fix(n, min) { if (n > 0) begin({ n: `Костя чинит ${g.rideName()}`, fix: n, did: 0, min, t: 4 + min / 12 }, 'fix'); },
+    fix(n, min) { if (n > 0) begin({ n: `${g.nick()} чинит ${g.rideName()}`, fix: n, did: 0, min, t: 4 + min / 12 }, 'fix'); },
     pace: () => D().sta < 30 ? .74 + .26 * D().sta / 30 : 1, breath: () => D().sta < 30 ? .25 + .75 * D().sta / 30 : 1, daze: () => D().psy < 30 ? 1.5 : 1, tips: () => D().psy < 30 ? .65 : 1, gray: () => D().psy < 30 ? .65 * (1 - D().psy / 30) : 0, get tired() { return D().sta <= 0; },
     tire(v) { if (g.mode == 'ride') add('sta', -v); }, // падение отнимает силы
     mind(v) { const was = D().psy; add('psy', v); return was > 0 && D().psy <= 0; },
@@ -106,7 +109,7 @@ const Day = g => {
       else if (s.pyes) { const m = inbox.find(x => x.id == s.pyes); if (!m || D().sta < 8) return true; stopAct(); $('phone').hidden = true; g.store(); g.take(m.o); }
       else if (b.id == 'beat') menu('food'); else if (b.id == 'bdeed') menu('deed'); else if (b.id == 'kx') $('pick').hidden = true; else if (b.id == 'brest') act?.k == 'rest' ? stopAct() : begin({ n: 'Отдых', t: 1 }, 'rest');
       else if (s.food) { const f = FOOD.find(x => x.k == s.food); if (g.save.money < f.c) return true; g.save.money -= f.c; g.save.st.spent += f.c; $('pick').hidden = true; begin(f, 'eat', 1); Sound.buy(); g.store(); }
-      else if (s.deed) { $('pick').hidden = true; if (!(cool[s.deed] > 0)) begin(DEEDS.find(x => x.k == s.deed), s.deed); } else if (s.eve) rest(s.eve); else if (b.id == 'ruleok') $('rules').hidden = true; else return false; return true;
+      else if (s.deed) { $('pick').hidden = true; if (!(cool[s.deed] > 0) && (s.deed != 'talk' || palIn())) begin(DEEDS.find(x => x.k == s.deed), s.deed); } else if (s.eve) rest(s.eve); else if (b.id == 'ruleok') $('rules').hidden = true; else return false; return true;
     }
   };
   return api;

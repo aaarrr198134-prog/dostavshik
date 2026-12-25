@@ -50,7 +50,7 @@
     const ph = phoneM(), ph2 = phoneM(), food = part(b => { b.rbox('#f2efe6', 1.95, 1.07, .35, .34, .02, .24, .04, .005); b.add(HB, '#c98a45', 1.95, 1.13, .35, .24, .1, .16); b.add(HB, '#5f8038', 1.95, 1.115, .35, .25, .03, .17); b.add(S.cyl, '#f4f1ea', 1.72, 1.07, .5, .09, .13, .09); b.add(S.cyl, '#7a4a2c', 1.72, 1.12, .5, .095, .05, .095); }), box = part(b => pack(b, .42, .02, 0, 0, .85)), bite = part(b => b.add(HB, '#c98a45', .04, -.42, 0, .12, .1, .12)), broom = part(b => { b.kind = K.wood; b.add(S.cyl, '#b08a5c', 0, 0, 0, .035, 1.45, .035); b.kind = null; b.box('#c9a03a', 0, -.1, 0, .12, .2, .42); });
     a.arms[1].k.add(ph, bite); n.arms[1].k.add(ph2); a.chest.add(box); add(food, broom); let x = SPOT.wait[0], z = SPOT.wait[1], ry = SPOT.wait[2], cx = 0, wt = 0, sat = 0;
     return (t, k, dt = .016) => {
-      const s = st(), act = s.act || 'wait'; let S0 = SPOT[act] || SPOT.wait; daylight(s.clock);
+      const s = st(), act = s.act || 'wait'; n.root.visible = s.anya; let S0 = SPOT[act] || SPOT.wait; daylight(s.clock);
       if (act == 'box') { const q = (s.k * 4) % 2, there = q < 1; S0 = there ? [-1.4, -2.2, up] : [2.6, -.9, 0]; }
       const dx = S0[0] - x, dz = S0[1] - z, D = Math.hypot(dx, dz), going = D > .06; let want = S0[2];
       if (going) { const q = Math.min(D, dt * (act == 'box' ? 2.1 : 2.4)); x += dx / D * q; z += dz / D * q; want = Math.atan2(-dz, dx); wt += dt * 8; }

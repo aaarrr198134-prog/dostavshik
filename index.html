@@ -67,7 +67,7 @@ svg.i{width:1.4em;height:1.4em;fill:none;stroke:currentColor;stroke-width:2.6;st
 .gsum{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:17px;font-weight:600}.gsum b{font-size:clamp(32px,5vw,44px);font-weight:900;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums}#goal .bar{height:14px;margin:10px 0 8px}#goal .bar i{background:var(--sun)}#gt{margin:0;font-size:15px}#gx .big{width:100%;margin-top:16px}.gr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.gr .buy{padding:0 2px;margin:0;font-size:15px}.gr.seg{background:#efe5d2;border-radius:15px;padding:5px;gap:4px}.gr.seg button{min-height:42px;border-radius:11px;background:none;font-weight:700}.gr.seg [aria-pressed=true]{background:var(--ink);color:#fff}
 @media(max-width:700px){.gw{grid-template-columns:minmax(0,1fr);gap:14px}#goal .sheet{align-self:end}#goal h3{margin:12px 0 7px}#goal h2{font-size:23px}}@media(max-width:700px) and (max-height:760px){#gpic{width:80%;margin:auto}.gw{gap:10px}#goal h3{margin:9px 0 5px}#goal .head{margin-bottom:8px}#goal .sheet{padding:12px 16px}}
 @media(max-height:500px){#goal .sheet{padding:10px 16px}#goal .head{margin-bottom:6px}.gw{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:16px}#goal h3{margin:7px 0 4px;font-size:15px}.gr .buy{min-height:40px}.gr.seg button{min-height:34px}.gr.seg{padding:3px}#goal .bar{margin:6px 0 4px;height:10px}#gt{font-size:14px}.gtop{grid-template-columns:62px 1fr}.gsum b{font-size:28px}#goal .note{margin:4px 0 0;font-size:12px}#eve .sheet{position:relative}#eve h2{font-size:22px}#eve .goalb{position:absolute;top:8px;right:132px;width:264px;min-height:40px;padding:4px 10px;margin:0;font-size:13px;white-space:nowrap}}
-@media(max-width:400px){#goal h2{font-size:20px}}
+@media(max-width:400px){.sheet h2{font-size:22px}#goal h2{font-size:18px}.head{gap:8px}.head .cash{font-size:16px;padding:6px 9px}}
 /* телефон */
 #phone,#pick,#rules,#how{background:rgba(24,18,40,.45)}#phone{place-items:center}
 .ph{width:min(372px,100%);height:min(680px,100%);background:#f3eee4;border:9px solid #15131c;border-radius:40px;display:grid;grid-template-rows:auto auto 1fr auto;overflow:hidden;box-shadow:0 10px 0 rgba(20,14,36,.55);animation:rise .22s ease-out}@keyframes rise{from{transform:translateY(40px);opacity:0}}
@@ -80,7 +80,7 @@ svg.i{width:1.4em;height:1.4em;fill:none;stroke:currentColor;stroke-width:2.6;st
 #pc dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:15px}#pc dt{color:#4b4464;font-weight:400}#pc dd{margin:0;text-align:right;font-weight:700}#pc dd.t{color:var(--teal)}
 .pact{display:grid;grid-template-columns:1fr 1.25fr;gap:9px;margin-top:4px}.pact .buy{background:#e2d9c8;min-height:52px}.pact .buy.y{background:var(--teal);color:#fff}.pact .buy.y:disabled{background:#e2d9c8;color:var(--mute)}#pc .pleft{text-align:center;font-size:14px}#pc .warnp{color:#b01f35;font-weight:600}
 .vit{background:#fff;border-radius:16px;padding:12px 14px;display:grid;grid-template-columns:1fr auto;gap:6px 10px;font-weight:700}.vit .bar,.vit p{grid-column:1/-1}.vit .bar{height:12px}
-.ptabs{display:grid;grid-template-columns:repeat(3,1fr);border-top:2px solid #e0d6c4;background:#fff}.ptabs button{min-height:54px;background:none;font-weight:600;font-size:14px;color:var(--mute)}.ptabs [aria-pressed=true]{color:var(--ink);font-weight:800;box-shadow:inset 0 3px 0 var(--ink)}
+.ptabs{display:grid;grid-template-columns:repeat(3,1fr);border-top:2px solid #e0d6c4;background:#fff}.ptabs button{min-height:54px;background:none;font-weight:600;font-size:14px;color:var(--mute)}.ptabs button{padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ptabs [aria-pressed=true]{color:var(--ink);font-weight:800;box-shadow:inset 0 3px 0 var(--ink)}
 #phone #tk{grid-template-columns:minmax(0,1fr);gap:14px;background:#fff;border-radius:16px;padding:14px}
 /* списки еды, дел и вечера */
 .lst{display:grid;gap:8px}.lst button{display:flex;align-items:center;gap:13px;text-align:left;background:#fff;border-radius:15px;min-height:62px;padding:9px 15px;box-shadow:0 3px 0 rgba(36,29,61,.25)}.lst span{flex:1;font-size:18px;font-weight:800;line-height:1.2}.lst small{display:block;font-size:14px;font-weight:400;color:#4b4464;line-height:1.3;margin-top:2px}.lst .ef{color:#126b63;font-weight:600}.lst b{font-weight:800;text-align:right;white-space:nowrap;font-size:16px}.lst button:active{transform:translateY(2px);box-shadow:none}.lst :disabled{background:#efe5d2;box-shadow:none;color:var(--mute);cursor:default}.lst svg{width:30px;height:30px;flex:none}#kl b{font-size:14px}
@@ -199,16 +199,16 @@ h3{margin:16px 0 8px;font-size:18px;font-weight:800}#tk{display:grid;grid-templa
     <button class="big y" data-go="base" id="playb">Начать день</button><button class="big" data-go="shop">Мастерская</button><button class="big" data-go="rec">Рекорды</button><button class="big" data-go="hist">Комикс</button></div>
 </section>
 
-<section id="hist" class="scr" hidden><div class="sheet" style="width:min(560px,100%)"><div class="head"><h2>История Кости</h2><button class="x" data-go="title" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="hl"></div></div></section>
+<section id="hist" class="scr" hidden><div class="sheet" style="width:min(560px,100%)"><div class="head"><h2>История курьера</h2><button class="x" data-go="title" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="hl"></div></div></section>
 
 <div id="film" hidden><div id="page"></div><p id="film-name"></p><p id="cap" role="status"></p><button id="film-next" aria-label="Дальше"></button><button id="film-skip" class="chip">Пропустить</button></div>
 
 <section id="rec" class="scr" hidden><div class="sheet"><div class="head"><h2>Рекорды</h2><button class="x" data-go="title" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div id="rt"></div><div class="cols"><div><h3>Последние заказы</h3><div id="rb"></div><h3>Лучшие заказы</h3><ol class="rl" id="ro"></ol></div>
-  <div><h3>Курьеры</h3><ol class="rl" id="rp"></ol><div class="nk" id="nkb"><input id="nick" maxlength="16" placeholder="Имя для таблицы" autocomplete="off" aria-label="Имя для таблицы"><button class="buy" id="nickb">Записаться</button></div><p class="note" id="nkn">Имя и результат увидят все, кому открыта игра.</p></div></div></div></section>
+  <div><h3>Курьеры</h3><ol class="rl" id="rp"></ol><div class="nk" id="nkb"><input id="nick" maxlength="16" placeholder="Ник для таблицы" autocomplete="off" aria-label="Ник для таблицы"><button class="buy" id="nickb">Записаться</button></div><p class="note" id="nkn">Ник и результат увидят все, кому открыта игра.</p></div></div></div></section>
 
 <section id="login" class="scr" hidden><div class="sheet"><h1>Доставщик</h1><div class="head"><h2 id="lh">Вход</h2></div>
-  <form id="lform"><label>Имя<input id="lname" name="username" maxlength="14" autocomplete="username" autocapitalize="words" required></label><label>Пароль<input id="lpass" name="password" type="password" maxlength="64" required></label><p id="lerr" role="alert"></p><button class="big y" id="lgo" type="submit">Войти</button><button class="link" id="lsw" type="button">Создать новый аккаунт</button></form><p class="note" id="lnote"></p></div></section>
+  <form id="lform"><label>Ник<input id="lname" name="username" maxlength="14" autocomplete="username" autocapitalize="words" required></label><label>Пароль<input id="lpass" name="password" type="password" maxlength="64" required></label><p id="lerr" role="alert"></p><button class="big y" id="lgo" type="submit">Войти</button><button class="link" id="lsw" type="button">Создать новый аккаунт</button></form><p class="note" id="lnote"></p></div></section>
 
 <div id="base" hidden>
   <div id="btop"><div class="chip" id="bday"><div><span id="bd">День 1</span><span id="bt">9:00</span></div><div class="bar"><i id="bp"></i></div></div><div class="chip" id="bm">0 ₽</div><button class="chip" id="bmenu" aria-label="Пауза"><svg class="i" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
@@ -219,12 +219,12 @@ h3{margin:16px 0 8px;font-size:18px;font-weight:800}#tk{display:grid;grid-templa
     <div id="bacts"><button class="big" id="beat"><svg class="i" viewBox="0 0 24 24"><path d="M5 9h12v5a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5zM17 10h2a2 2 0 0 1 0 5h-2M9 3v3M13 3v3"/></svg>Поесть</button><button class="big" id="brest"><svg class="i" viewBox="0 0 24 24"><path d="M4 11V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3M3 11a2 2 0 0 1 3 2v1h12v-1a2 2 0 0 1 3-2v7H3z"/></svg>Отдых</button><button class="big" id="bdeed"><svg class="i" viewBox="0 0 24 24"><path d="M12 20C5 15 3 11 3 8a4.5 4.5 0 0 1 9-1 4.5 4.5 0 0 1 9 1c0 3-2 7-9 12z"/></svg>Дела</button><button class="big" data-go="shop"><svg class="i" viewBox="0 0 24 24"><path d="M14 6a4 4 0 0 1 5-3l-2 3 2 2 3-2a4 4 0 0 1-5 5l-8 8a2 2 0 0 1-3-3l8-8z"/></svg>Мастерская</button></div></div>
 </div>
 
-<section id="phone" class="scr" hidden><div class="ph" role="dialog" aria-label="Телефон"><div class="pst"><span id="pt">9:00</span><i></i><span>4G</span></div><div class="phd">Доставка<button class="x" id="px" aria-label="Убрать телефон"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="pc"></div><div class="ptabs"><button data-pt="in">Заказы</button><button data-pt="task">Задания</button><button data-pt="me">Костя</button></div></div></section>
+<section id="phone" class="scr" hidden><div class="ph" role="dialog" aria-label="Телефон"><div class="pst"><span id="pt">9:00</span><i></i><span>4G</span></div><div class="phd">Доставка<button class="x" id="px" aria-label="Убрать телефон"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="pc"></div><div class="ptabs"><button data-pt="in">Заказы</button><button data-pt="task">Задания</button><button data-pt="me">Курьер</button></div></div></section>
 
 <section id="pick" class="scr" hidden><div class="sheet" style="width:min(520px,100%)"><div class="head"><h2 id="kh"></h2><span class="cash" id="kc"></span><button class="x" id="kx" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="lst" id="kl"></div></div></section>
 
 <section id="rules" class="scr" hidden><div class="sheet" style="width:min(520px,100%)"><div class="head"><h2>Как проходит день</h2></div>
-  <ul class="how"><li><b>Смена с 9:00 до 21:00.</b> Это 10 минут игры. Последний заказ можно довезти и после конца смены.</li><li><b>Заказы приходят на телефон.</b> Когда он зазвонит, открой его, прочитай заказ и прими.</li><li><b>Стамина</b> быстро тратится в дороге, на рывках и от падений. Её вернут еда и диван.</li><li><b>Психика</b> падает после каждого заказа, а сильнее всего от столкновений и опозданий. На нуле Костя уходит домой. Помогут отдых и полезные дела.</li><li><b>Главная цель:</b> накопить на мотоцикл и увезти Аню на море. Часть каждого заказа сама идёт в копилку.</li><li><b>Вечером</b> выбери, как провести время: от этого зависит следующий день.</li></ul><button class="big y" id="ruleok" style="width:100%">Понятно</button></div></section>
+  <ul class="how"><li><b>Смена с 9:00 до 21:00.</b> Это 10 минут игры. Последний заказ можно довезти и после конца смены.</li><li><b>Заказы приходят на телефон.</b> Когда он зазвонит, открой его, прочитай заказ и прими.</li><li><b>Стамина</b> быстро тратится в дороге, на рывках и от падений. Её вернут еда и диван.</li><li><b>Психика</b> падает после каждого заказа, а сильнее всего от столкновений и опозданий. На нуле курьер уходит домой. Помогут отдых и полезные дела.</li><li><b>Главная цель:</b> накопить на мотоцикл и увезти Аню на море. Часть каждого заказа сама идёт в копилку.</li><li><b>Вечером</b> выбери, как провести время: от этого зависит следующий день.</li></ul><button class="big y" id="ruleok" style="width:100%">Понятно</button></div></section>
 
 <section id="eve" class="scr" hidden><div class="sheet" style="width:min(560px,100%)"><div class="head"><h2 id="eh"></h2><span class="cash"></span></div><button class="chip goalb" data-goal data-go="goal"><svg class="i" viewBox="0 0 24 24"><path d="M6 6h12M7 3h10v3a4 4 0 0 1 2 3v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9a4 4 0 0 1 2-3zM5 13h14"/></svg><span>В копилку</span><b></b><span class="bar"><i></i></span></button><p id="ep"></p><div id="es"></div><h3>Чем займёмся вечером?</h3><div class="lst" id="el"></div></div></section>
 
@@ -249,14 +249,14 @@ h3{margin:16px 0 8px;font-size:18px;font-weight:800}#tk{display:grid;grid-templa
 <script src="sound.js?v=c8cfbf62"></script>
 <script src="style.js?v=b40254ff"></script>
 <script src="story.js?v=4f897437"></script>
-<script src="comic.js?v=259f6ae6"></script>
-<script src="places.js?v=e2a087ba"></script>
+<script src="comic.js?v=4ceb033a"></script>
+<script src="places.js?v=c867bfd4"></script>
 <script src="people.js?v=9fbc0afb"></script>
-<script src="base.js?v=3bd287c4"></script>
+<script src="base.js?v=418c412a"></script>
 <script src="config.js?v=2211dcef"></script>
-<script src="account.js?v=97619364"></script>
-<script src="goal.js?v=ec4d47a1"></script>
-<script src="day.js?v=1d0d4d3f"></script>
-<script src="game.js?v=abb492f7"></script>
+<script src="account.js?v=c848beaf"></script>
+<script src="goal.js?v=f43135b8"></script>
+<script src="day.js?v=7e6ab9dd"></script>
+<script src="game.js?v=6946c2ac"></script>
 </body>
 </html>

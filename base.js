@@ -106,8 +106,28 @@ const Base = (() => {
   // Другие курьеры: заходят с улицы, берут сумку, пьют кофе, говорят с диспетчером и уезжают
   const WEARS = [['#1f5f66', '#262a33', '#2c2c30'], ['#e0ab12', '#2c3240', '#c9c6be'], ['#7a2f35', '#3b5a86', '#d5d3cc'], ['#2c5fa3', '#22252c', '#e4572e'], ['#4c5b3a', '#4a4038', '#3a2c20'], ['#d9d6cc', '#2b3550', '#26282e']], HAIR = ['#ffffff', '#c9a07a', '#8d8d95', '#e8c08a'], HELM = ['#e9e6dc', '#c9352c', '#23262d', '#e0ab12', '#2f7d4f'];
   const GOALS = { shelf: [[-3.45, -2.78, up, 'reach'], [-2.95, -2.78, up, 'reach']], desk: [[2.62, -1.78, .12, 'talk']], coffee: [[2.05, -3.0, up, 'reach'], [2.62, -2.8, -up - .3, 'drink']], board: [[.75, -3.1, up, 'look']], water: [[-.35, -3.0, up, 'drink']] };
+  function road(p, n) { // сумка за спиной и шлем
+    p.bag = prop('bag'); p.bag.scale.setScalar(.8); p.B.chest.add(p.bag); p.bag.position.copy(p.at0('chest')).negate().add(new T.Vector3(0, p.hy * 1.0, -.27)); p.helm = prop('helmet', tint('#fff')); p.B.head.add(p.helm); p.helm.scale.setScalar(n == 'm1' ? 1.18 : 1.12); p.helm.position.copy(p.at0('head')).negate().add(new T.Vector3(0, p.top - .09, n == 'm1' ? .02 : .012));
+  }
+  function move(p, dt, all) { // идёт по p.path и обходит других; true, когда дошёл
+    const g = p.path[0]; let v = 1.2 + (p.seed % 1) * .25; const fx = Math.cos(p.ry), fz = -Math.sin(p.ry); for (const o of all) if (o != p && o.root.visible) { const dx = o.x - p.x, dz = o.z - p.z, D = Math.hypot(dx, dz); if (D < .95 && D > .01 && dx * fx + dz * fz > D * .5) { const s = dx * -fz + dz * fx > 0 ? -1 : 1; if (D < .6) v *= .35; p.x += -fz * s * dt * .45; p.z += fx * s * dt * .45; } }
+    const end = walk(p, g[0], g[1], dt, v) && (p.path.shift(), !p.path.length); to(p, gait(p, dt), dt, 14); return end;
+  }
+  const way = p => [[p.x + (DOOR[0] - p.x) * .3, AISLE], IN, [DOOR[0], -3.6], [DOOR[0], -4.7], [-2.6, -6.4]], atDoor = p => Math.abs(p.z + 4) < 1.1 && Math.abs(p.x - DOOR[0]) < 1; // дорога на улицу
+  const NOOK = [1.3, -1.5, -up - .55]; // где Аня ждёт заказ
+  function friend(p, on) { // Аня приходит с улицы и уезжает на заказы
+    road(p, 'f1'); p.helm.material.color.set('#f4efe2'); const gear = v => { p.bag.visible = p.helm.visible = v; }; gear(false); [p.x, p.z, p.ry] = NOOK; p.st = on ? 'on' : null; p.root.visible = on;
+    return (want, t, dt, all, chat, phone) => {
+      if (want && !p.st) { p.x = -1.9; p.z = -6.6; p.ry = -up * .6; p.st = 'in'; p.path = [[DOOR[0] + .05, -4.6], [DOOR[0] + .05, -3.6], IN, [.5, AISLE], [NOOK[0], NOOK[1]]]; p.root.visible = true; gear(true); }
+      else if (!want && p.st == 'on') { p.st = 'out'; p.path = way(p); gear(true); }
+      if (!p.st) return false; phone.visible = p.st == 'on' && !chat;
+      if (p.st == 'on') { turn(p, chat ? PI + .25 : NOOK[2], dt, 5); to(p, chat ? plus(act(p, 'talk', t + 7, dt), { head: [.05, .05] }) : act(p, 'phone', t, dt), dt, 6); }
+      else if (move(p, dt, all)) { if (p.st == 'in') { p.st = 'on'; p.sp = 0; gear(false); } else { p.st = null; p.root.visible = false; } }
+      p.at(p.x, 0, p.z, p.ry); hands(p); return p.st != 'on' && atDoor(p);
+    };
+  }
   function visitors(folk) { // три человека по очереди переодеваются, чтобы не создавать новых на ходу
-    let next = 1.5, used = {}; const V = ['m1', 'f1', 'm2'].map((n, i) => { const p = person(n, { top: '#fff', legs: '#fff' }, 0), h = p.palm(1); p.cup = prop('cup'); p.cup.position.set(.01, -.02, .045); p.cup.rotation.set(0, 0, -up); h.add(p.cup); p.bag = prop('bag'); p.bag.scale.setScalar(.8); p.B.chest.add(p.bag); p.bag.position.copy(p.at0('chest')).negate().add(new T.Vector3(0, p.hy * 1.0, -.27)); p.helm = prop('helmet', tint('#fff')); p.B.head.add(p.helm); p.helm.scale.setScalar(n == 'm1' ? 1.18 : 1.12); p.helm.position.copy(p.at0('head')).negate().add(new T.Vector3(0, p.top - .09, n == 'm1' ? .02 : .012)); p.root.visible = false; p.st = null; return p; });
+    let next = 1.5, used = {}; const V = ['m1', 'f1', 'm2'].map((n, i) => { const p = person(n, { top: '#fff', legs: '#fff' }, 0), h = p.palm(1); p.cup = prop('cup'); p.cup.position.set(.01, -.02, .045); p.cup.rotation.set(0, 0, -up); h.add(p.cup); road(p, n); p.root.visible = false; p.st = null; return p; });
     const free = k => { const L = GOALS[k].filter((_, i) => !used[k + i]); if (!L.length) return null; const g = pick(L), i = GOALS[k].indexOf(g); used[k + i] = 1; return { g, id: k + i, k }; };
     function come(p) {
       const w = pick(WEARS), u = p.parts.suit.material.userData.u; u.uTop.value.set(w[0]); u.uLegs.value.set(w[1]); u.uTrim.value.set(pick(['#e0ab12', '#f4efe2', '#241d3d'])); p.parts.shoes.material.color.set(w[2]); p.parts.hair.material.color.set(pick(HAIR)); p.helm.material.color.set(pick(HELM)); p.helm.visible = Math.random() < .65; p.bag.visible = Math.random() < .5; p.cup.visible = false;
@@ -115,14 +135,12 @@ const Base = (() => {
     }
     function step(p, t, dt, all) {
       if (p.st == 'in' || p.st == 'out' || p.st == 'to') {
-        const g = p.path[0]; let v = 1.2 + (p.seed % 1) * .25; const fx = Math.cos(p.ry), fz = -Math.sin(p.ry); for (const o of all) if (o != p && o.root.visible) { const dx = o.x - p.x, dz = o.z - p.z, D = Math.hypot(dx, dz); if (D < .95 && D > .01 && dx * fx + dz * fz > D * .5) { const s = dx * -fz + dz * fx > 0 ? -1 : 1; if (D < .6) v *= .35; p.x += -fz * s * dt * .45; p.z += fx * s * dt * .45; } }
-        if (walk(p, g[0], g[1], dt, v)) { p.path.shift(); if (!p.path.length) { if (p.st == 'out') { p.st = null; p.root.visible = false; return; } if (p.st == 'to') { p.st = 'do'; p.t = 0; p.dur = 3.5 + Math.random() * 4; } else plan(p); } }
-        to(p, gait(p, dt), dt, 14); return;
+        if (move(p, dt, all)) { if (p.st == 'out') { p.st = null; p.root.visible = false; } else if (p.st == 'to') { p.st = 'do'; p.t = 0; p.dur = 3.5 + Math.random() * 4; } else plan(p); } return;
       }
       if (p.st == 'do') { const [, , ry, k] = p.goal.g; p.sp = 0; p.t += dt; turn(p, ry, dt, 6); p.cup.visible = k == 'drink' && p.t > .3; to(p, act(p, k, t, dt), dt, 6); if (k == 'reach' && p.goal.k == 'shelf' && p.t > p.dur * .6 && !p.took) { p.took = 1; p.bag.visible = !p.bag.visible; } if (p.t > p.dur) { used[p.goal.id] = 0; p.took = 0; p.cup.visible = false; plan(p); } }
     }
-    function plan(p) { let g = null; while (p.todo.length && !(g = free(p.todo.shift()))); if (g) { p.goal = g; p.st = 'to'; p.path = [[p.x + (g.g[0] - p.x) * .15, AISLE], [g.g[0], g.k == 'desk' ? -2.2 : AISLE], [g.g[0], g.g[1]]]; if (Math.abs(p.x - g.g[0]) < .4) p.path.shift(); } else { p.st = 'out'; p.path = [[p.x + (DOOR[0] - p.x) * .3, AISLE], IN, [DOOR[0], -3.6], [DOOR[0], -4.7], [-2.6, -6.4]]; } }
-    return { V, tick(t, dt, all, clock) { if ((next -= dt) <= 0) { const p = V.filter(x => !x.st); if (p.length > (all.length > 5 ? 1 : 0) && clock < .985) come(pick(p)); next = 5 + Math.random() * 8; } for (const p of V) if (p.st) step(p, t, dt, all); return V.some(p => p.st && Math.abs(p.z + 4) < 1.1 && Math.abs(p.x - DOOR[0]) < 1); } };
+    function plan(p) { let g = null; while (p.todo.length && !(g = free(p.todo.shift()))); if (g) { p.goal = g; p.st = 'to'; p.path = [[p.x + (g.g[0] - p.x) * .15, AISLE], [g.g[0], g.k == 'desk' ? -2.2 : AISLE], [g.g[0], g.g[1]]]; if (Math.abs(p.x - g.g[0]) < .4) p.path.shift(); } else { p.st = 'out'; p.path = way(p); } }
+    return { V, tick(t, dt, all, clock) { if ((next -= dt) <= 0) { const p = V.filter(x => !x.st); if (p.length > (all.length > 5 ? 1 : 0) && clock < .985) come(pick(p)); next = 5 + Math.random() * 8; } for (const p of V) if (p.st) step(p, t, dt, all); return V.some(p => p.st && atDoor(p)); } };
   }
 
   // ---------- сцена ----------
@@ -130,12 +148,12 @@ const Base = (() => {
   function hub(st) {
     last = st; const s0 = st(); if (state != 2) { load(); return Story.hubOld(st); } bike(s0.bike);
     return { set: 'base', d: 1e9, off() { quad.parent?.remove(quad); G.all.forEach(drop); G = null; Story.kit.sc.environment = null; if (probe) probe.at = -1; }, make(add) {
-      const kit = Story.kit, add1 = p => { add(p.root); return p; }; let K = add1(kostya(s0)); const disp = add1(person('m2', { top: '#e0ab12', legs: '#2c3240', feet: '#26282e', logo: '#241d3d' })), anya = add1(person('f1', { top: '#c2452f', legs: '#3b5a86', feet: '#d5d3cc', trim: '#f4efe2', hair: '#d9a98a' })); anya.root.visible = s0.anya;
-      const aph = prop('phone'); anya.palm(1).add(aph); aph.position.set(0, -.05, .012); aph.rotation.y = PI; const vis = visitors(); vis.V.forEach(add1);
+      const kit = Story.kit, add1 = p => { add(p.root); return p; }; let K = add1(kostya(s0)); const disp = add1(person('m2', { top: '#e0ab12', legs: '#2c3240', feet: '#26282e', logo: '#241d3d' })), anya = add1(person('f1', { top: '#c2452f', legs: '#3b5a86', feet: '#d5d3cc', trim: '#f4efe2', hair: '#d9a98a' }));
+      const aph = prop('phone'); anya.palm(1).add(aph); aph.position.set(0, -.05, .012); aph.rotation.y = PI; const vis = visitors(), pal = friend(anya, s0.anya); vis.V.forEach(add1);
       const shadow = new T.Mesh(new T.PlaneGeometry(16, 14).rotateX(-PI / 2), new T.ShadowMaterial({ opacity: .34, depthWrite: false })); shadow.position.set(0, .006, 0); shadow.receiveShadow = true; shadow.renderOrder = -5;
       const door = new T.Group(), leaf = prop('door'), glass = new T.Mesh(new T.PlaneGeometry(.9, 1.8), new T.MeshStandardMaterial({ color: '#9fb6bd', transparent: true, opacity: .16, roughness: .08, side: T.DoubleSide, depthWrite: false })); glass.position.set(.51, 1.2, 0); door.add(leaf, glass); door.position.set(-1.74, .02, -4.02);
       const food = prop('food'); food.position.set(1.93, 1.045, .3); const br = prop('broom'); const hand = new T.Mesh(new T.PlaneGeometry(.022, .15).translate(0, .065, 0), new T.MeshStandardMaterial({ color: '#17181c', roughness: .6 })), hand2 = new T.Mesh(new T.PlaneGeometry(.014, .21).translate(0, .09, 0), hand.material); for (const h of [hand, hand2]) h.position.set(2.3, 2.72, -3.93); hand2.position.z = -3.925;
-      add(shadow, door, food, br, hand, hand2); K.x = SPOT.wait[0]; K.z = SPOT.wait[1]; K.ry = SPOT.wait[2]; disp.x = 4.1; disp.z = -2.6; disp.ry = -up - .1; anya.x = 1.3; anya.z = -1.5; anya.ry = -up - .55;
+      add(shadow, door, food, br, hand, hand2); K.x = SPOT.wait[0]; K.z = SPOT.wait[1]; K.ry = SPOT.wait[2]; disp.x = 4.1; disp.z = -2.6; disp.ry = -up - .1;
       G = { all: [K, disp, anya, ...vis.V], vis }; let open = 0, sat = 0, yaw = 0, bk = s0.bike, fade = 0, leg = 0, cur = 'wait', zoom = 0; const u = quad.userData.u, M4 = new T.Matrix4(), va = new T.Vector3(), vb = new T.Vector3(); u.uK.value = 0;
       return (t, _, dt = .016) => {
         const s = st(), a = s.act || 'wait', kit = Story.kit; clockLight(s.clock); envLight(s.clock); shadow.material.opacity = mix(.3, .42, clamp((s.clock - .6) * 4, 0, 1));
@@ -151,8 +169,8 @@ const Base = (() => {
         K.at(K.x, 0, K.z - .74 * es, K.ry); K.sh.material.opacity = .42 * (1 - es);
         hands(K); if (br.visible) { const S = stick(Math.sin(t * 2.6)); K.root.localToWorld(va.set(...S.a)); K.root.localToWorld(vb.set(...S.b)); br.position.copy(vb); br.quaternion.setFromUnitVectors(UP, va.sub(vb).normalize()); }
         to(disp, plus(act(disp, 'type', t, dt), Math.sin(t * .23) > .55 ? { head: [-.5, .05] } : {}), dt, 5); disp.at(disp.x, 0, disp.z, disp.ry); hands(disp);
-        if (s.anya != anya.root.visible) anya.root.visible = s.anya; const chat = a == 'talk' && here; turn(anya, chat ? PI + .25 : -up - .55, dt, 5); aph.visible = !chat; to(anya, chat ? plus(act(anya, 'talk', t + 7, dt), { head: [.05, .05] }) : act(anya, 'phone', t, dt), dt, 6); anya.at(anya.x, 0, anya.z, anya.ry); hands(anya);
-        const inDoor = vis.tick(t, dt, G.all, s.clock); for (const p of vis.V) if (p.st) { p.at(p.x, 0, p.z, p.ry); hands(p); } open += ((inDoor ? 1 : 0) - open) * Math.min(1, dt * 5); door.rotation.y = -open * 1.5;
+        const pass = pal(s.anya, t, dt, G.all, a == 'talk' && here, aph);
+        const inDoor = vis.tick(t, dt, G.all, s.clock); for (const p of vis.V) if (p.st) { p.at(p.x, 0, p.z, p.ry); hands(p); } open += ((inDoor || pass ? 1 : 0) - open) * Math.min(1, dt * 5); door.rotation.y = -open * 1.5;
         const min = 540 + s.clock * 720; hand.rotation.z = -min / 720 * PI * 2; hand2.rotation.z = -min / 60 * PI * 2;
         // камера стоит на месте, только чуть поворачивается
         const asp = innerWidth / innerHeight, por = asp < 1, fov = por ? clamp(50 - (asp - .46) * 14, 42, 50) : Math.min(33.5, 2 * Math.atan(Math.tan(35.5 / DEG) / asp) * DEG), hx = Math.atan2(K.x - EYE[0], EYE[2] - K.z), hf = Math.atan(Math.tan(fov / 2 / DEG) * asp), lim = Math.max(0, 36.5 / DEG - hf); yaw += (clamp(hx * (por ? 1 : .22), -lim, lim) - yaw) * Math.min(1, dt * 1.8);

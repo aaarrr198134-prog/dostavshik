@@ -7,20 +7,20 @@ const Account = (() => {
     const enc = new TextEncoder(), k = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveBits']); return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(salt), iterations: 120000 }, k, 256));
   }
   function check(name, pass) {
-    if (!/^[\p{L}\p{N}][\p{L}\p{N} _-]{1,13}$/u.test(name.trim())) fail('Имя: от 2 до 14 букв или цифр'); if (pass.length < 6) fail('Пароль: не короче 6 знаков');
+    if (!/^[\p{L}\p{N}][\p{L}\p{N} _-]{1,13}$/u.test(name.trim())) fail('Ник: от 2 до 14 букв или цифр'); if (pass.length < 6) fail('Пароль: не короче 6 знаков');
   }
   let me = read(ME, null); if (me && (!me.id || !me.name || !!me.fb != !!FB)) me = null;
   const keep = m => { me = m; if (!write(ME, m)) fail('Браузер не даёт сохранять данные. Отключи приватный режим'); return m; };
 
   // ---------- аккаунты в этом браузере ----------
   const local = {
-    async up(name, pass) { const u = read(USERS, {}), k = low(name); if (Object.hasOwn(u, k)) fail('Такое имя уже занято'); const s = hex(crypto.getRandomValues(new Uint8Array(12))); u[k] = { n: name.trim(), s, h: await hash(pass, s) }; if (!write(USERS, u)) fail('Браузер не даёт сохранять данные. Отключи приватный режим'); return keep({ id: k, name: name.trim() }); },
-    async in(name, pass) { const u = read(USERS, {}), k = low(name), q = Object.hasOwn(u, k) && u[k]; if (!q || await hash(pass, q.s) != q.h) fail('Неверное имя или пароль'); return keep({ id: k, name: q.n }); },
+    async up(name, pass) { const u = read(USERS, {}), k = low(name); if (Object.hasOwn(u, k)) fail('Такой ник уже занят'); const s = hex(crypto.getRandomValues(new Uint8Array(12))); u[k] = { n: name.trim(), s, h: await hash(pass, s) }; if (!write(USERS, u)) fail('Браузер не даёт сохранять данные. Отключи приватный режим'); return keep({ id: k, name: name.trim() }); },
+    async in(name, pass) { const u = read(USERS, {}), k = low(name), q = Object.hasOwn(u, k) && u[k]; if (!q || await hash(pass, q.s) != q.h) fail('Неверный ник или пароль'); return keep({ id: k, name: q.n }); },
     async owns(name, pass) { const u = read(USERS, {}), k = low(name), q = Object.hasOwn(u, k) && u[k]; return q && await hash(pass, q.s) == q.h ? k : null; }
   };
 
   // ---------- Firebase ----------
-  const TEXT = { EMAIL_EXISTS: 'Такое имя уже занято', EMAIL_NOT_FOUND: 'Неверное имя или пароль', INVALID_PASSWORD: 'Неверное имя или пароль', INVALID_LOGIN_CREDENTIALS: 'Неверное имя или пароль', WEAK_PASSWORD: 'Пароль: не короче 6 знаков', TOO_MANY_ATTEMPTS_TRY_LATER: 'Слишком много попыток. Подожди пару минут', USER_DISABLED: 'Этот аккаунт отключён' };
+  const TEXT = { EMAIL_EXISTS: 'Такой ник уже занят', EMAIL_NOT_FOUND: 'Неверный ник или пароль', INVALID_PASSWORD: 'Неверный ник или пароль', INVALID_LOGIN_CREDENTIALS: 'Неверный ник или пароль', WEAK_PASSWORD: 'Пароль: не короче 6 знаков', TOO_MANY_ATTEMPTS_TRY_LATER: 'Слишком много попыток. Подожди пару минут', USER_DISABLED: 'Этот аккаунт отключён' };
   async function call(url, body, opt = {}) {
     let r; try { r = await fetch(url, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', ...opt.headers }, body: body && JSON.stringify(body), ...(opt.method ? { method: opt.method } : {}) }); } catch (e) { fail('Нет связи с сервером. Проверь интернет'); }
     const j = await r.json().catch(() => null); if (r.status == 404 && opt.none) return null; if (!r.ok) fail(TEXT[String((Array.isArray(j) ? j[0] : j)?.error?.message || '').split(' ')[0]] || 'Сервер не ответил. Попробуй ещё раз'); return j;

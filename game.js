@@ -2,14 +2,15 @@
 {
 const { T, SEG, BLOCK, STREETS, THEMES, heightAt } = World;
 const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), pick = a => a[Math.floor(Math.random() * a.length)];
-const rub = n => Math.round(n).toLocaleString('ru-RU') + ' ₽';
+const rub = n => Math.round(n).toLocaleString('ru-RU') + '\u00a0₽';
 const mmss = t => { t = Math.ceil(Math.abs(t)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
 
 // ---------- сохранение ----------
 const KEY = 'dostavshik-1';
 const newDay = () => ({ n: 1, clock: 0, sta: 100, psy: 80, form: 0, o: 0, m: 0, ok: 0, eve: 0, burn: 0 }); // день, часы смены, стамина, психика, итоги
-const fresh = () => ({ d: newDay(), money: 0, total: 0, done: 0, streak: 0, best: 0, hp: 100, up: { gear: 0, motor: 0, brake: 0, frame: 0, susp: 0, bag: 0 }, seen: {}, sound: true, bike: 'old', own: ['old'], story: [], film: 0, tasks: [], gen: 0, at: 0, nick: '', hero: { legs: 0, stam: 0, react: 0, agil: 0, power: 0, charm: 0 }, wear: { head: 'h0', top: 't0', legs: 'l0', feet: 's0' }, wardrobe: [], goal: { s: 0, need: 20000, share: 10, day: 0 }, st: { ok: 0, m: 0, coins: 0, hits: 0, dodge: 0, clean: 0, streak: 0, spent: 0 }, top: [], last: [] });
-const norm = s => { const f = fresh(); return { ...f, ...s, d: { ...f.d, ...s.d }, up: { ...f.up, ...s.up }, hero: { ...f.hero, ...s.hero }, wear: { ...f.wear, ...s.wear }, goal: { ...f.goal, ...s.goal }, st: { ...f.st, ...s.st } }; }; // старые сохранения дополняются новыми полями
+const fresh = () => ({ d: newDay(), money: 0, total: 0, done: 0, streak: 0, best: 0, hp: 100, up: { gear: 0, motor: 0, brake: 0, frame: 0, susp: 0, bag: 0 }, seen: {}, sound: true, bike: 'old', own: ['old'], story: [], film: 0, tasks: [], gen: 0, at: 0, nick: '', hero: { legs: 0, stam: 0, react: 0, agil: 0, power: 0, charm: 0 }, wear: { head: 'h0', top: 't0', legs: 'l0', feet: 's0' }, wardrobe: [], goal: { s: 0, need: 500000, share: 10, day: 0 }, st: { ok: 0, m: 0, coins: 0, hits: 0, dodge: 0, clean: 0, streak: 0, spent: 0 }, top: [], last: [] });
+const norm = s => { const f = fresh(); return { ...f, ...s, d: { ...f.d, ...s.d }, up: { ...f.up, ...s.up }, hero: { ...f.hero, ...s.hero }, wear: { ...f.wear, ...s.wear }, goal: { ...f.goal, ...s.goal, need: f.goal.need, day: s.goal?.s >= f.goal.need ? s.goal.day || 0 : 0 }, story: (s.story || []).filter(c => c != 'sea' || s.goal?.s >= f.goal.need), // цена мотоцикла задаётся здесь, а не в сохранении
+  st: { ...f.st, ...s.st } }; }; // старые сохранения дополняются новыми полями
 let save = fresh();
 const slot = () => Account.me ? KEY + ':' + (Account.me.fb ? 'fb-' : '') + Account.me.id : KEY; // у каждого аккаунта своё сохранение
 const peek = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
@@ -17,6 +18,7 @@ const read = () => { const s = peek(slot()); save = s ? norm(s) : fresh(); };
 const keep = () => { save.at = Date.now(); try { localStorage.setItem(slot(), JSON.stringify(save)); } catch (e) {} }; // только на устройстве
 const store = () => { keep(); Cloud.push(); };
 read();
+const nick = () => Account.me?.name || save.nick || 'Курьер'; // курьера зовут по нику игрока
 
 // ---------- общий прогресс на всех устройствах ----------
 const Cloud = {
@@ -76,7 +78,7 @@ function grow() { // пересчитывает уровни по опыту и 
 const WEAR = [
   { k: 'head', n: 'Шлем', list: [
     { k: 'h0', n: 'Простой шлем', d: 'Выдали на базе', cost: 0, c: '#e4e4e0' }, { k: 'h1', n: 'Шлем с козырьком', d: 'Столкновения и помехи портят настроение на 25% меньше', cost: 280, c: '#2f7d4f', fx: { calm: .25 } },
-    { k: 'h2', n: 'Аэрошлем', d: 'Силы на рывок тратятся на 15% медленнее', cost: 620, c: '#b3262e', fx: { boost: .15 } }, { k: 'h3', n: 'Шлем с фонарём', d: 'После удара Костя приходит в себя на 20% быстрее', cost: 900, c: '#23262d', fx: { react: .2 } }] },
+    { k: 'h2', n: 'Аэрошлем', d: 'Силы на рывок тратятся на 15% медленнее', cost: 620, c: '#b3262e', fx: { boost: .15 } }, { k: 'h3', n: 'Шлем с фонарём', d: 'После удара приходит в себя на 20% быстрее', cost: 900, c: '#23262d', fx: { react: .2 } }] },
   { k: 'top', n: 'Куртка', list: [
     { k: 't0', n: 'Форменная куртка', d: 'Выдали на базе', cost: 0, c: '#1f5f66' }, { k: 't1', n: 'Ветровка', d: 'Ход быстрее на 3%', cost: 380, c: '#c2452f', fx: { speed: .03 } },
     { k: 't2', n: 'Дождевик', d: 'В дождь тормоза и настроение как в сухую погоду', cost: 450, c: '#2c5fa3', fx: { dry: 1 } }, { k: 't3', n: 'Тёплая парка', d: 'Зимой и вечером стамина тратится на 25% медленнее', cost: 700, c: '#5b6b3a', fx: { warm: .25 } },
@@ -99,11 +101,11 @@ const MAXUP = 5, upCost = u => Math.round(u.cost * 1.65 ** save.up[u.k] / 10) * 
 // speed: ход, hit: урон от ударов, rough: лёгкость на горках, pay: оплата, regen: восстановление сил, brake: тормоза
 const BIKES = [
   { k: 'old', n: 'Самокат', d: 'Старый, без мотора. Едет медленнее на 18%, зато свой', cost: 0, c: '#4f7480', speed: .82 },
-  { k: 'city', n: 'Городской', d: 'Первый настоящий велосипед с обычным ходом', cost: 450, c: '#b3262e' },
-  { k: 'mtb', n: 'Горный', d: 'Горки, лестницы и лужи легче, люк ломает вдвое меньше', cost: 1200, c: '#1d7a4f', rough: .4, hole: .5 },
-  { k: 'road', n: 'Шоссейный', d: 'Быстрее на 12%, но удары больнее на 25%', cost: 1600, c: '#e6e6e2', speed: 1.12, hit: 1.25 },
-  { k: 'cargo', n: 'Грузовой', d: 'Оплата больше на 30%, ход медленнее на 8%', cost: 2400, c: '#c8641a', speed: .92, pay: 1.3 },
-  { k: 'e', n: 'Электро', d: 'Силы для рывка копятся втрое быстрее, ход выше на 6%', cost: 4500, c: '#1f5fa8', speed: 1.06, regen: 3 }
+  { k: 'city', n: 'Городской', d: 'Первый настоящий велосипед с обычным ходом', cost: 4500, c: '#b3262e' },
+  { k: 'mtb', n: 'Горный', d: 'Горки, лестницы и лужи легче, люк ломает вдвое меньше', cost: 12000, c: '#1d7a4f', rough: .4, hole: .5 },
+  { k: 'road', n: 'Шоссейный', d: 'Быстрее на 12%, но удары больнее на 25%', cost: 24000, c: '#e6e6e2', speed: 1.12, hit: 1.25 },
+  { k: 'cargo', n: 'Грузовой', d: 'Оплата больше на 30%, ход медленнее на 8%', cost: 36000, c: '#c8641a', speed: .92, pay: 1.3 },
+  { k: 'e', n: 'Электро', d: 'Силы для рывка копятся втрое быстрее, ход выше на 6%', cost: 60000, c: '#1f5fa8', speed: 1.06, regen: 3 }
 ];
 const bike = () => BIKES.find(b => b.k == save.bike) || BIKES[0], onKick = () => bike().k == 'old', ride = () => onKick() ? 'самокат' : 'велосипед', Ride = () => onKick() ? 'Самокат' : 'Велосипед';
 const rideUI = () => { $('condn').textContent = Ride(); };
@@ -269,7 +271,7 @@ function hurt(d, text, stun, soft, how, side = Math.random() < .5 ? -1 : 1) { //
   burst(R.x, 1.4, -R.s, soft ? 8 : 18, ['#ffd21f', '#e8504a', '#7ccf4a', '#fff', '#8a8494']); float(text); float('−' + Math.round(d) + '% ' + ride() + 'а', 28);
   sad(soft ? 2.5 : 4); day.tire(soft ? 2 : 4); if (R.hp <= 0) { R.fix = 5; hero.userData.reset(); sad(8); float('Ремонт на дороге', -30); tip('', Ride() + ' сломался. Ремонт на месте займёт 15 минут'); }
 }
-const sad = v => { if (mode == 'ride' && day.mind(-v * (1 - G.calm))) tip('', 'Костя выгорел. После этого заказа он поедет домой'); }; // неприятности бьют по настроению
+const sad = v => { if (mode == 'ride' && day.mind(-v * (1 - G.calm))) tip('', nick() + ' выгорел. После этого заказа он поедет домой'); }; // неприятности бьют по настроению
 // ---------- живые помехи ----------
 function hinder(t, k, stun, dmg, text) { // помеха сбивает темп: пауза, потом вялый ход
   const q = (1 - save.hero.react * .13) * (1 - G.react); R.slowT = t * q; R.slowK = k; R.stun = stun * q * day.daze(); sad(dmg ? 2 : 4); if (stun) R.speed *= .25; R.inv = 1.2; R.shake = .3; R.hp = Math.max(0, R.hp - dmg * (1 - save.up.frame * .12) * (bike().hit || 1)); float(text); if (dmg) float('−' + dmg + '% ' + ride() + 'а', 28); try { if (mode == 'ride') navigator.vibrate?.(60); } catch (e) {}
@@ -344,7 +346,7 @@ function update(dt) {
   const canBoost = R.boost && !R.brake && R.energy > 0 && !R.spent && !(mode == 'ride' && day.tired); if (R.energy <= 0) R.spent = true; if (!R.boost || R.energy > .35) R.spent = false;
   if (canBoost && !R.boosting) Sound.boost(); R.boosting = canBoost;
   if (canBoost) { v *= 1.48 + U.motor * .05; R.energy = Math.max(0, R.energy - dt / ((3.2 + U.motor * .8) * (1 + Hs.stam * .2)) * (1 - G.boost)); } else R.energy = Math.min(1, R.energy + dt / 7 * (B.regen || 1) * (mode == 'ride' ? day.breath() : 1));
-  if (mode == 'ride' && !R.done) { if (day.ride(dt, R.speed > 1, canBoost, R.carry)) { tip('', '21:00, смена закончилась. Это последний заказ'); Sound.bell(); } if (save.d.sta < 30) tip('sta', 'Стамина кончается: ход медленнее, рывок копится дольше. На базе можно поесть и отдохнуть'); if (save.d.psy < 30) tip('psy', 'Косте тяжело на душе, чаевые меньше. Помогут отдых, полезные дела и вечер после смены'); }
+  if (mode == 'ride' && !R.done) { if (day.ride(dt, R.speed > 1, canBoost, R.carry)) { tip('', '21:00, смена закончилась. Это последний заказ'); Sound.bell(); } if (save.d.sta < 30) tip('sta', 'Стамина кончается: ход медленнее, рывок копится дольше. На базе можно поесть и отдохнуть'); if (save.d.psy < 30) tip('psy', 'На душе тяжело, чаевые меньше. Помогут отдых, полезные дела и вечер после смены'); }
   if (onF) { if (f.kind == 'stairs') v = 3.3 * (1 + ease * 1.2) * (1 + Hs.power * .15 + G.stairs) * (canBoost ? 1.25 : 1); else { const up = u < World.HILL.b, down = u > World.HILL.c, k = up ? .48 : down ? .74 : .85; v *= k + (1 - k) * ease; } }
   if (onW) v = 3.6 * (1 + ease * .5) * (1 + Hs.power * .15 + G.stairs) * (canBoost ? 1.25 : 1);
   const slip = f?.kind == 'puddle' && o.theme == 'winter' && Math.abs(f.u - u) < 2.4; if (R.brake && !slip) v = 0; if (R.stun > 0) { R.stun -= dt; v = 0; } 
@@ -561,7 +563,7 @@ function drawRec() {
   $('rt').innerHTML = [[rub(save.total), 'заработано всего'], [nm(save.done), 'заказов'], [save.done ? Math.round(S.ok / save.done * 100) + '%' : '0%', 'вовремя'], [nm(Math.round(S.m / 100) / 10) + ' км', 'проехал'], [nm(S.streak), 'вовремя подряд'], [nm(S.dodge), 'увернулся'], [Math.round(fit() * 100) + '%', 'спортивная форма'], [lv(save.up) + ' из 30', 'прокачка деталей'], [nm(save.d.n), 'день карьеры'], [100 + save.d.form, 'предел стамины']].map(([a, b]) => `<div><b>${a}</b>${b}</div>`).join('');
   $('rb').innerHTML = save.last.length ? save.last.map(l => `<i class="${l.ok ? '' : 'no'}" style="height:${Math.max(6, l.v / mx * 100)}%" title="${rub(l.v)}"></i>`).join('') : '<p>Здесь появятся твои последние заказы.</p>';
   $('ro').innerHTML = save.top.length ? save.top.map((t, i) => `<li><b>${i + 1}</b><span>${esc(t.who)}<small>${esc(t.d)}, ${THEMES[t.th]?.name || ''}</small></span><strong>${rub(+t.v)}</strong></li>`).join('') : '<li><span>Довези первый заказ, и он попадёт сюда.</span></li>';
-  if (document.activeElement != $('nick')) $('nick').value = save.nick; const put = l => { const me = { me: 1, name: save.nick || 'Ты', total: save.total, done: save.done }; l = (l || []).filter(p => !p.me).concat(me).sort((a, b) => b.total - a.total); $('rp').innerHTML = l.slice(0, 20).map((p, i) => `<li class="${p.me ? 'me' : ''}"><b>${i + 1}</b><span>${esc(String(p.name || 'Курьер').slice(0, 16))}<small>${RANKS[rank(+p.total || 0)][1]}, заказов: ${+p.done || 0}</small></span><strong>${rub(+p.total || 0)}</strong></li>`).join(''); };
+  if (document.activeElement != $('nick')) $('nick').value = save.nick || nick(); const put = l => { const me = { me: 1, name: save.nick || nick(), total: save.total, done: save.done }; l = (l || []).filter(p => !p.me).concat(me).sort((a, b) => b.total - a.total); $('rp').innerHTML = l.slice(0, 20).map((p, i) => `<li class="${p.me ? 'me' : ''}"><b>${i + 1}</b><span>${esc(String(p.name || 'Курьер').slice(0, 16))}<small>${RANKS[rank(+p.total || 0)][1]}, заказов: ${+p.done || 0}</small></span><strong>${rub(+p.total || 0)}</strong></li>`).join(''); };
   $('nkb').hidden = $('nkn').hidden = !Cloud.claude; // без общего хранилища таблица только своя
   put(); Cloud.players().then(l => l && put(l));
 }
@@ -587,7 +589,7 @@ const CLOTH = { // рисунки вещей; c: цвет
   legs: (c, s) => s ? `<path d="M26 8h38l5 34H50l-5-16-5 16H21z" fill="${c}"/><path d="M26 8h38v6H26z" fill="${dark(c, .55)}"/>` : `<path d="M28 5h34l5 56H50l-5-36-5 36H23z" fill="${c}"/><path d="M28 5h34v6H28z" fill="${dark(c, .55)}"/>`,
   feet: c => `<path d="M12 20c8 3 14 1 18-3l22 18c12 3 24 3 26 13H12z" fill="${c}"/><path d="M12 47h67v7H14z" fill="#f2efe6"/><path d="M32 22l7-4M39 28l7-4M46 33l7-3" stroke="${dark(c, .5)}" stroke-width="3"/>`
 };
-function figure(w) { // Костя в выбранной одежде
+function figure(w) { // курьер в выбранной одежде
   const sk = '#d9a57e', leg = x => `<path d="M${x - 13} 128h26l-2 ${w.short ? 34 : 70}h-22z" fill="${w.legs}"/>` + (w.short ? `<path d="M${x - 9} 160h18l-2 38h-14z" fill="${sk}"/>` : ''), shoe = (x, d) => `<path d="M${x - 11} 196h22v8q${d * 9} 0 ${d * 9} 9h-${22 + (d > 0 ? 9 : 0)}${d < 0 ? 'h-9q0-9 9-9' : ''}z" fill="${w.feet}"/>`;
   return `<svg viewBox="0 0 150 224" aria-hidden="true"><ellipse cx="75" cy="214" rx="50" ry="7" fill="#241d3d" opacity=".16"/><path d="M42 66h66v62H42z" fill="#e0ab12"/>${leg(61)}${leg(89)}${shoe(60, -1)}${shoe(90, 1)}<path d="M50 60q25-10 50 0l16 60-13 4-7-26v40H54V98l-7 26-13-4z" fill="${w.top}"/><path d="M75 58v78" stroke="${dark(w.top, .5)}" stroke-width="2.5"/><path d="M54 104h42" stroke="#e8e6dc" stroke-width="5"/><circle cx="38" cy="127" r="7" fill="${sk}"/><circle cx="112" cy="127" r="7" fill="${sk}"/><path d="M67 44h16v16q-8 7-16 0z" fill="${sk}"/><ellipse cx="75" cy="36" rx="18" ry="20" fill="${sk}"/><path d="M53 34c0-20 10-27 22-27s22 7 22 27z" fill="${w.head}"/><path d="M50 34h50v4H50z" fill="${dark(w.head, .55)}"/><path d="M67 9l-3 22M75 8v23M83 9l3 22" stroke="${dark(w.head, .45)}" stroke-width="3"/><path d="M68 41v2M82 41v2" stroke="#24262c" stroke-width="3" stroke-linecap="round"/><path d="M69 49q6 5 12 0" stroke="#8a4a3a" stroke-width="2.5" fill="none" stroke-linecap="round"/>${w.kit.head == 'h3' ? '<circle cx="75" cy="24" r="5" fill="#fff3c4"/>' : ''}</svg>`;
 }
@@ -611,14 +613,14 @@ const addr = o => `${NAMES[o.theme][o.street]}, дом ${o.house}`;
 function setPause(p) { if (mode == 'base' && !$('base').hidden) { $('quit').textContent = 'В меню'; $('pau').hidden = !p; return; } if (mode != 'ride' || R.done) return; $('quit').textContent = 'Бросить заказ'; paused = p; R.brake = R.boost = false; document.querySelectorAll('.pad button').forEach(b => (b == $('bB') || b == $('bG')) && b.classList.remove('on')); $('pau').hidden = !p; }
 function soundUI() { Sound.set(save.sound); for (const b of ['snd', 'snd2']) $(b).textContent = save.sound ? 'Звук: да' : 'Звук: нет'; }
 
-const day = Day({ $, rub, mmss, clamp, pick, esc, offer, SCN, addr, store, keep, fit, look, gear: () => G, rideName: ride, dress, go, get save() { return save; }, get mode() { return mode; }, set mode(v) { mode = v; }, tasks: taskList, scene: playStory, ready: () => goal.full && !save.goal.day, put: (...a) => put(...a), fill: (...a) => fill(...a), take(o) { chosen = o; if (save.seen.how) start(o); else $('how').hidden = false; } });
-const goal = Goal({ $, rub, clamp, store, get save() { return save; }, fill: (...a) => fill(...a), sea() { const m = mode, f = from; playStory('sea', () => { if (f == 'base' || f == 'eve') day.enter(); else if (m == 'over') mode = 'over'; else go('title'); go('goal'); from = f; }); } });
-Comic.init($('page'), () => ({ fat: Math.max(0, .9 - fit()) }));
+const day = Day({ $, rub, mmss, clamp, pick, esc, offer, SCN, addr, store, keep, fit, look, gear: () => G, rideName: ride, dress, go, get save() { return save; }, get mode() { return mode; }, set mode(v) { mode = v; }, tasks: taskList, scene: playStory, ready: () => goal.full && !save.goal.day, nick, put: (...a) => put(...a), fill: (...a) => fill(...a), take(o) { chosen = o; if (save.seen.how) start(o); else $('how').hidden = false; } });
+const goal = Goal({ nick, $, rub, clamp, store, get save() { return save; }, fill: (...a) => fill(...a), sea() { const m = mode, f = from; playStory('sea', () => { if (f == 'base' || f == 'eve') day.enter(); else if (m == 'over') mode = 'over'; else go('title'); go('goal'); from = f; }); } });
+Comic.init($('page'), () => ({ fat: Math.max(0, .9 - fit()) }), nick);
 // ---------- вход ----------
 let fresher = !Account.names().length; // на новом устройстве сразу предлагаем создать аккаунт
-function loginUI(err = '') { $('lh').textContent = fresher ? 'Новый аккаунт' : 'Вход'; $('lgo').textContent = fresher ? 'Создать и играть' : 'Войти'; $('lsw').textContent = fresher ? 'У меня уже есть аккаунт' : 'Создать новый аккаунт'; $('lerr').textContent = err; $('lpass').autocomplete = fresher ? 'new-password' : 'current-password'; $('lnote').textContent = Account.online ? 'Имя увидят другие игроки в таблице рекордов. Прогресс откроется на любом устройстве. Пароль восстановить нельзя, запомни его.' : 'Аккаунт и прогресс хранятся в этом браузере. Пароль восстановить нельзя, запомни его.'; }
+function loginUI(err = '') { $('lh').textContent = fresher ? 'Новый аккаунт' : 'Вход'; $('lgo').textContent = fresher ? 'Создать и играть' : 'Войти'; $('lsw').textContent = fresher ? 'У меня уже есть аккаунт' : 'Создать новый аккаунт'; $('lerr').textContent = err; $('lpass').autocomplete = fresher ? 'new-password' : 'current-password'; $('lnote').textContent = Account.online ? 'Ник станет именем курьера, его увидят другие игроки в таблице рекордов. Прогресс откроется на любом устройстве. Пароль восстановить нельзя, запомни его.' : 'Ник станет именем курьера. Аккаунт и прогресс хранятся в этом браузере. Пароль восстановить нельзя, запомни его.'; }
 async function enterGame() { // после входа: сохранение аккаунта, первый комикс, меню
-  read(); if (Account.cloud) { Cloud.back = Account.cloud; Cloud.ready = false; await Cloud.pull(); if (!save.nick) save.nick = Account.me.name; } makeTasks(); dress(); soundUI(); if (save.film) go('title'); else playStory('intro', () => go('title'));
+  read(); if (Account.cloud) { Cloud.back = Account.cloud; Cloud.ready = false; await Cloud.pull(); save.nick = Account.me.name; if (save.done) Cloud.score(); } makeTasks(); dress(); soundUI(); if (save.film) go('title'); else playStory('intro', () => go('title'));
 }
 $('lform').addEventListener('submit', async e => {
   e.preventDefault(); Sound.init(); const b = $('lgo'); if (b.disabled) return; b.disabled = true; $('lerr').textContent = ''; b.textContent = 'Секунду…';
