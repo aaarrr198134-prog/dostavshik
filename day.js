@@ -35,7 +35,8 @@ const Day = g => {
   function give(q) { if (act.fix) { const to = Math.min(act.fix, Math.floor((act.p + q + .001) * act.fix)), n = Math.min(to - act.did, Math.floor(g.save.money / 2)); if (n > 0) { act.did += n; g.save.money -= n * 2; g.save.st.spent += n * 2; g.save.hp = Math.min(100, Math.round(g.save.hp) + n); } } if (act.sta) add('sta', act.sta * q); if (act.psy) add('psy', act.psy * q); }
   function begin(o, k, food) { stopAct(); noteT = 0; act = { ...o, k, food, p: 0 }; ui(true); }
   function tick(dt) {
-    if (held()) return; const d = D(), real = dt; if (act?.min) dt *= Math.max(1, act.min / 1.2 / act.t); d.clock = Math.min(LEN, d.clock + dt); // за едой, делами и ремонтом часы бегут быстрее for (const k in cool) cool[k] -= dt; if (noteT > 0) noteT -= real;
+    if (held()) return; const d = D(), real = dt; if (act?.min) dt *= Math.max(1, act.min / 1.2 / act.t); // за едой, делами и ремонтом часы бегут быстрее
+    d.clock = Math.min(LEN, d.clock + dt); for (const k in cool) cool[k] -= dt; if (noteT > 0) noteT -= real;
     if (!act) add('sta', .25 * dt); else if (act.k == 'rest') { add('sta', 2.2 * dt); add('psy', .22 * dt); if (d.sta >= MAX() && d.psy >= 100) stopAct(); }
     else { const q = Math.min(1 - act.p, real / act.t); give(q); act.p += q; if (act.p >= .999) { const a = act; act = null; if (a.m) { g.save.money += a.m; d.m += a.m; } if (a.fix) { say(`Готово: ${g.rideName()} цел на ${Math.round(g.save.hp)}%`); Sound.buy(); } else if (!a.food) { cool[a.k] = 75; say(`${a.n}: готово. ${cap(eff(a))}`); } else say(`Вкусно! ${cap(eff(a))}`); Sound.coin(2); g.store(); } }
     if (d.clock >= LEN) { if (!endT) { inbox = []; view = null; $('phone').hidden = true; say('21:00. Смена закончилась', 9); Sound.bell(); } if ((endT += real) > 2) evening(); }

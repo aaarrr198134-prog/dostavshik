@@ -738,7 +738,8 @@ const Tune = {
 addEventListener('resize', () => { Tune.lock = false; Tune.prev = 0; Tune.skip = 20; Tune.t = []; });
 window.__game = { hurt, spawnNpc, scr: (...a) => screen(...a), playStory, day, offer, Cloud, rebuild() { dropChunks(); R.warm = 0; syncChunks(); }, start, tick, hud, go, attract, render: () => { ren.shadowMap.needsUpdate = true; Style.render(ren, scene, cam, 8, viewH); }, set level(l) { Tune.set(l); }, get level() { return lvl; }, Tune, get R() { return R; }, chunks, crit: i => chunks.get(i)?.crit[0], get save() { return save; }, get mode() { return mode; }, info: ren.info, turn };
 const unload = () => { $('load').style.opacity = 0; $('load').style.pointerEvents = 'none'; setTimeout(() => $('load')?.remove(), 450); };
-const boot = async () => { let room; Story.init({ ren, sky: () => (room ||= sky(World.light(.2))).texture }); resize(); makeTasks(); attract(); camera(0, true); soundUI(); go('title'); ren.render(scene, cam); const net = Cloud.init(); requestAnimationFrame(t => { last = t; frame(t); });
+const boot = async () => { let room; Story.init({ ren, sky: () => (room ||= sky(World.light(.2))).texture }); resize(); makeTasks(); attract(); camera(0, true); soundUI(); go('title'); ren.render(scene, cam); const net = Cloud.init(); requestAnimationFrame(t => { last = t; frame(t); }); setTimeout(() => Base.load(), 2000); // база тяжёлая, качаем её заранее
+ 
   if (self.claude?.use) await Promise.race([net, new Promise(r => setTimeout(r, 4000))]); // внутри Claude вход уже выполнен
   if (Cloud.claude) { if (Account.me) { Account.out(); read(); await Cloud.pull(); dress(); } go('title'); }
   else if (!Account.me) { loginUI(); go('login'); return unload(); }

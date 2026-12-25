@@ -57,19 +57,19 @@ const Story = (() => {
   function init(o) {
     ({ ren, sky } = o); sc = new T.Scene(); cam = new T.PerspectiveCamera(34, 1, .3, 60); sun = new T.DirectionalLight(); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0005; sun.shadow.normalBias = .02; const c = sun.shadow.camera; c.left = c.bottom = -9; c.right = c.top = 9; c.near = 1; c.far = 60; sc.add(sun, sun.target);
   }
-  const kit = { T, Builder, S, K, HB, up, part, mesh, mix, ease, actor, sit, RIDER, ANYA, bikeOf, SETS, light: (c, i) => { sun.color.set(c); if (i) sun.intensity = i; } };
+  const kit = { T, Builder, S, K, HB, up, part, mesh, mix, ease, actor, sit, RIDER, ANYA, bikeOf, SETS, light: (c, i) => { sun.color.set(c); if (i) sun.intensity = i; }, get sc() { return sc; }, get ren() { return ren; }, get cam() { return cam; }, get set() { return cur?.id; } };
   return {
     kit, init, get on() { return !!cur; },
     live(shot) { // shot.make(add) готовит актёров и возвращает кадр: f(t, k, dt) → [камера, взгляд, угол обзора]
-      if (cur) this.stop(); const D = SETS[shot.set]; cur = { t: 0, tmp: [], set: D.mk(), dir: D.sun[2] }; sc.add(cur.set);
-      sun.color.set(D.sun[0]); sun.intensity = D.sun[1]; sc.environment = sky(D.sky); World.matWorld.envMapIntensity = D.env; sc.background = new T.Color(D.bg); World.uWet.value = 0;
+      if (cur) this.stop(); const D = SETS[shot.set]; cur = { t: 0, tmp: [], id: shot.set, mode: D.mode || 9, off: shot.off, set: D.mk(), dir: D.sun[2] }; sc.add(cur.set);
+      sun.color.set(D.sun[0]); sun.intensity = D.sun[1]; sc.environment = D.sky ? sky(D.sky) : null; World.matWorld.envMapIntensity = D.env; sc.background = new T.Color(D.bg); World.uWet.value = 0;
       cur.f = shot.make((...o) => { for (const x of o) { sc.add(x); cur.tmp.push(x); } });
     },
-    stop() { if (!cur) return; for (const o of [cur.set, ...cur.tmp]) { sc.remove(o); o.traverse(m => m.geometry && m.geometry != World.poolGeo && m.geometry.dispose()); } cur = null; },
+    stop() { if (!cur) return; cur.off?.(); for (const o of [cur.set, ...cur.tmp]) { sc.remove(o); o.traverse(m => m.geometry && m.geometry != World.poolGeo && m.geometry.dispose()); } cur = null; },
     tick(dt) {
-      cur.t += dt; const [p, l, fov] = cur.f(cur.t, 0, dt), a = innerWidth / innerHeight; cam.aspect = a; cam.fov = a < 1 ? Math.min(66, fov * 1.65) : fov * 1.2; cam.position.set(...p); cam.lookAt(...l); if (a < 1) cam.rotateX(-.06); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-      sun.target.position.set(...l); sun.position.set(l[0] + cur.dir[0] * 25, l[1] + cur.dir[1] * 25, l[2] + cur.dir[2] * 25);
+      cur.t += dt; const [p, l, fov, own] = cur.f(cur.t, 0, dt), a = innerWidth / innerHeight; cam.aspect = a; cam.fov = own ? fov : a < 1 ? Math.min(66, fov * 1.65) : fov * 1.2; cam.position.set(...p); cam.lookAt(...l); if (a < 1 && !own) cam.rotateX(-.06); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+      const q = own || l; sun.target.position.set(...q); sun.position.set(q[0] + cur.dir[0] * 25, q[1] + cur.dir[1] * 25, q[2] + cur.dir[2] * 25);
     },
-    render() { if (cur) Style.render(ren, sc, cam, 9, Math.tan(cam.fov * Math.PI / 360) * 2); }
+    render() { if (cur) Style.render(ren, sc, cam, cur.mode, Math.tan(cam.fov * Math.PI / 360) * 2); }
   };
 })();

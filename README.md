@@ -26,4 +26,4 @@ Settings → Pages → Deploy from a branch → main, папка / (root). Сб�
 
 ## Чужие компоненты
 
-three.js (MIT) и шрифт Rubik (SIL OFL), тексты лицензий лежат в папке `licenses`.
+three.js (MIT) и шрифт Rubik (SIL OFL), тексты лицензий лежат в папке `licenses`. Мебель и материалы базы из Poly Haven, фигуры людей из MakeHuman (CC0), список в `licenses/assets.md`.
