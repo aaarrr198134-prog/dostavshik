@@ -62,7 +62,7 @@ const World = (() => {
   const col = c => colCache[c] || (colCache[c] = new T.Color(c));
   const q1 = new T.Quaternion(), e1 = new T.Euler(), v1 = new T.Vector3(), v2 = new T.Vector3(), n3 = new T.Matrix3();
   // Вид материала на каждую вершину. Узор считает шейдер.
-  const K = { plain: 0, asphalt: 1, paving: 2, tile: 3, grass: 4, plaster: 5, leaf: 6, gravel: 7, glass: 8, wood: 9, water: 10, paint: 11, car: 12, snow: 14 };
+  const K = { plain: 0, asphalt: 1, paving: 2, tile: 3, grass: 4, plaster: 5, leaf: 6, gravel: 7, glass: 8, wood: 9, water: 10, paint: 11, car: 12, snow: 14, lit: 20, lamp: 22 }; // lit: окно, которое вечером загорается (дробная часть задаёт, когда), lamp: фонарь или фара
   let kinds = {}; // цвет -> материал для текущей темы
   class Builder {
     constructor(obj) { this.parts = []; this.base = new T.Matrix4(); this.k = 1; this.obj = obj; this.kind = null; }
@@ -109,14 +109,14 @@ const World = (() => {
       #define SR(Y) dot(wx,vec3(texture2DCompare(shadowMap,sc+vec2(-st.x,Y),sz),texture2DCompare(shadowMap,sc+vec2(0.,Y),sz),texture2DCompare(shadowMap,sc+vec2(st.x,Y),sz)))
       shadow=wy.x*SR(-st.y)+wy.y*SR(0.)+wy.z*SR(st.y);
     ` + T.ShaderChunk[SH].slice(sb);
-  const uTime = { value: 0 }, uWet = { value: 0 }; // uWet: насколько мокро после дождя
+  const uTime = { value: 0 }, uWet = { value: 0 }, uLamp = { value: 0 }; // uWet: насколько мокро после дождя, uLamp: насколько стемнело и горят огни
   const matWorld = new T.MeshStandardMaterial({ vertexColors: true, roughness: .9, metalness: 0 });
   matWorld.onBeforeCompile = s => {
-    s.uniforms.tN = { value: noiseTex }; s.uniforms.uTime = uTime; s.uniforms.uWet = uWet;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float kind;varying float vK;varying vec3 vWp,vWn;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvK=kind;vWp=(modelMatrix*vec4(position,1.)).xyz;vWn=mat3(modelMatrix)*normal;');
+    s.uniforms.tN = { value: noiseTex }; s.uniforms.uTime = uTime; s.uniforms.uWet = uWet; s.uniforms.uLamp = uLamp;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float kind;uniform float uTime;varying float vK;varying vec3 vWp,vWn;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvK=kind;vWp=(modelMatrix*vec4(position,1.)).xyz;if(kind>5.5&&kind<6.5)transformed.xz+=(sin(uTime*1.4+vWp.x*.7+vWp.z*.5)*.6+sin(uTime*3.1+vWp.x*2.+vWp.y)*.25)*.045*clamp(vWp.y,0.,3.);vWn=mat3(modelMatrix)*normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying float vK;varying vec3 vWp,vWn;uniform float uTime,uWet;uniform sampler2D tN;
+      varying float vK;varying vec3 vWp,vWn;uniform float uTime,uWet,uLamp;uniform sampler2D tN;
       float h21(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
       float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return texture2D(tN,(i+f+.5)/512.).r;}
       float fb(vec2 p){return vn(p)*.5+vn(p*2.13+7.)*.3+vn(p*4.7+3.)*.2;}
@@ -144,7 +144,8 @@ const World = (() => {
         else if(k==14){float b=fb(q*1.1);m*=.90+.13*b;m=mix(m,m*vec3(.86,.89,.96),smoothstep(.5,.8,big));H=b*.14+vn(q*8.)*.015;ro=.72;}
         return vec4(m,H);}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-      int kd=int(vK+.5);float ro_=.88;vec4 sf=surf(kd,vWp,normalize(vWn),ro_);diffuseColor.rgb*=sf.rgb;`)
+      int kd=vK>21.5?0:vK>19.5?8:int(vK+.5);float ro_=.88;
+      if(vK>21.5){totalEmissiveRadiance+=vColor*uLamp*1.9;diffuseColor.rgb*=1.-.6*uLamp;}else if(vK>19.5){float o_=smoothstep(0.,.18,uLamp-(vK-20.)*.75);totalEmissiveRadiance+=vColor*o_*1.12;diffuseColor.rgb=mix(vec3(.054,.098,.144),vec3(.02),o_);}vec4 sf=surf(kd,vWp,normalize(vWn),ro_);diffuseColor.rgb*=sf.rgb;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=ro_;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       if(sf.a!=0.){vec3 sx=dFdx(vViewPosition),sy=dFdy(vViewPosition);vec3 R1=cross(sy,normal),R2=cross(normal,sx);float dt=dot(sx,R1);
@@ -164,25 +165,36 @@ const World = (() => {
   const THEMES = {
     old: {
       name: 'Старый город', walls: ['#d9c7a6', '#cfa97c', '#e0d3b8', '#c08d68', '#d6bb97', '#b9a88e'], roofs: ['#a3644c', '#8f5540', '#aa7259', '#80503f', '#9c6350'], flats: ['#8f8a80', '#7d7a74'],
-      gable: .8, road: '#5a5a5e', cross: '#525256', walk: '#a89f91', curb: '#c2bcb0', ground: '#97907f', stone: '#b5aa98', stoneD: '#8a8071', leaf: ['#4d6b2c', '#5f7f36', '#3f5c28', '#6e8a3c'], grass: '#647c39',
-      sun: ['#ffe9cb', 4.4], sky: ['#86b0de', '#e4ebf0', '#8c8578', .95], dir: [-.72, 1, .34], glow: 0
+      gable: .8, road: '#5a5a5e', cross: '#525256', walk: '#a89f91', curb: '#c2bcb0', ground: '#97907f', stone: '#b5aa98', stoneD: '#8a8071', leaf: ['#4d6b2c', '#5f7f36', '#3f5c28', '#6e8a3c'], grass: '#647c39'
     },
     sunset: {
       name: 'Новый район', walls: ['#d8cfc6', '#c9a48f', '#8fa3a4', '#c7bcae', '#a97964', '#b6bcbc'], roofs: ['#4d6468', '#8f5a45', '#4a525a', '#7b6a5a'], flats: ['#8d8884', '#77787a', '#96897e'],
-      gable: .25, road: '#58565a', cross: '#504e53', walk: '#a3978d', curb: '#bdb1a6', ground: '#8f8478', stone: '#ada094', stoneD: '#83786d', leaf: ['#4c6632', '#6b7a34', '#a07832', '#3f5a30'], grass: '#667338',
-      sun: ['#ffc08a', 5.4], sky: ['#8fa6d6', '#f0dccb', '#8f8074', 1.35], dir: [-1.15, .78, .22], glow: 0
+      gable: .25, road: '#58565a', cross: '#504e53', walk: '#a3978d', curb: '#bdb1a6', ground: '#8f8478', stone: '#ada094', stoneD: '#83786d', leaf: ['#4c6632', '#6b7a34', '#a07832', '#3f5a30'], grass: '#667338'
     },
     winter: {
       name: 'Зимний квартал', walls: ['#c39a5c', '#a8604e', '#7489a0', '#cbbb9d', '#85957f', '#a57e82'], roofs: ['#e9eef4', '#dfe6ee', '#f0f4f8'], flats: ['#e3e9f0', '#ebf0f5'],
-      gable: .7, road: '#6c7078', cross: '#63676f', walk: '#cfd6de', curb: '#b7bdc6', ground: '#dbe2ea', stone: '#bac1ca', stoneD: '#8b929d', leaf: ['#2b4a3a', '#34553f', '#244033'], grass: '#e4eaf1', snow: 1,
-      sun: ['#ffe6cc', 3.1], sky: ['#8fb0d8', '#e6edf5', '#b4bcc8', .85], dir: [-.95, .85, .34], glow: 1
+      gable: .7, road: '#6c7078', cross: '#63676f', walk: '#cfd6de', curb: '#b7bdc6', ground: '#dbe2ea', stone: '#bac1ca', stoneD: '#8b929d', leaf: ['#2b4a3a', '#34553f', '#244033'], grass: '#e4eaf1', snow: 1
     },
     night: {
       name: 'Ночной центр', walls: ['#8f867c', '#9b7f6c', '#7c8590', '#a3988a', '#86766e'], roofs: ['#5d5552', '#6e4a3e', '#4a525c', '#6b5a50'], flats: ['#62626a', '#585a62'],
-      gable: .45, road: '#47484f', cross: '#404148', walk: '#77747a', curb: '#8f8c90', ground: '#67656a', stone: '#85828a', stoneD: '#605e66', leaf: ['#36502f', '#425f36', '#2c4429'], grass: '#46592f',
-      sun: ['#a9bdf0', 2.5], sky: ['#5a6c9c', '#8d95b5', '#5d5866', 1.25], dir: [-.55, 1, .35], glow: 1
+      gable: .45, road: '#47484f', cross: '#404148', walk: '#77747a', curb: '#8f8c90', ground: '#67656a', stone: '#85828a', stoneD: '#605e66', leaf: ['#36502f', '#425f36', '#2c4429'], grass: '#46592f'
     }
   };
+  // ---------- время суток ----------
+  // c: доля смены, 0 это 9:00, 1 это 21:00. Солнце идёт с востока (слева) на запад, к вечеру садится, после заката светит луна.
+  const DAY = [ // время, цвет и сила солнца, направление, небо сверху, у горизонта, отсвет от земли, сила неба, огни
+    [0, '#ffd9a6', 4.3, [-1.2, .82, .34], '#86b0e2', '#f6e6d2', '#8c8578', 1.02, 0], [.12, '#ffe6c4', 4.5, [-.82, 1, .34], '#86b0de', '#e8ecee', '#8c8578', .97, 0], [.3, '#fff3df', 4.7, [-.2, 1.2, .42], '#74a6e0', '#e2ebf2', '#8c8578', .97, 0],
+    [.5, '#ffecca', 4.7, [.5, 1.05, .36], '#7dabdf', '#ebeae4', '#8c8578', 1, 0], [.66, '#ffca8c', 5, [1.02, .8, .26], '#869fd8', '#f4dcc0', '#8f8074', 1.15, 0], [.77, '#ffa868', 4.6, [1.4, .62, .2], '#7a8cc8', '#fbc6a0', '#83766e', 1.25, .12],
+    [.84, '#ff9468', 1.6, [1.5, .52, .16], '#6474b2', '#dda59c', '#6c6470', 1.32, .62], [.875, '#c99aa8', .25, [1.5, .5, .16], '#5464a0', '#ab8ea4', '#5c5868', 1.32, .95], [.876, '#a9bdf0', .25, [-.55, 1, .35], '#5464a0', '#ab8ea4', '#5c5868', 1.32, .95],
+    [.94, '#a9bdf0', 1.7, [-.55, 1, .35], '#4e5e98', '#8890b8', '#524f62', 1.25, 1], [1, '#a9bdf0', 2, [-.55, 1, .35], '#485890', '#7e86ae', '#4e4c5e', 1.22, 1]
+  ];
+  const mixC = (a, b, k) => new T.Color(a).lerp(new T.Color(b), k);
+  function light(c, snow) {
+    let i = 0; while (i < DAY.length - 2 && DAY[i + 1][0] <= c) i++; const A = DAY[i], B = DAY[i + 1], k = Math.max(0, Math.min(1, (c - A[0]) / (B[0] - A[0]))), m = (a, b) => a + (b - a) * k;
+    const l = { sun: mixC(A[1], B[1], k), int: m(A[2], B[2]), dir: A[3].map((v, j) => m(v, B[3][j])), top: mixC(A[4], B[4], k), hor: mixC(A[5], B[5], k), gr: mixC(A[6], B[6], k), env: m(A[7], B[7]), lamp: m(A[8], B[8]) };
+    if (snow) { l.int *= .74; l.env *= .9; l.gr.lerp(l.hor, .55); } return l; // снег сам отражает много света
+  }
+
   function setKinds(th) { // какой цвет каким материалом покрыт
     kinds = { '#4d7391': K.glass, '#42586a': K.glass, '#2d5fa8': K.glass, '#8fc3de': K.glass, '#3b5570': K.glass, '#3f7f94': K.water, '#7fb0bd': K.water, '#bfe0f5': K.water, '#f7efdf': K.paint, '#f4ead6': K.paint, '#fbf5e8': K.paint, '#b98a5e': K.wood, '#a8703f': K.wood, '#8a5a34': K.wood, '#d99c6a': K.wood, '#c98f55': K.wood, '#b5654a': K.tile, '#e9e2d6': K.plaster, '#7a5638': K.wood };
     const set = (c, k) => { for (const x of [].concat(c)) kinds[x] = k; };
@@ -210,7 +222,7 @@ const World = (() => {
     wheels(b, [-1.25, 1.27], .8);
     b.kind = K.car; b.add(CAR.body, c, 0, 0, 0); b.add(CAR.roof, c, 0, 0, 0); b.kind = K.glass; b.add(CAR.glass, W, 0, 0, 0); b.kind = K.car;
     for (const s of [-1, 1]) {
-      b.add(S.ball, '#f5f3e6', 1.78, .6, s * .62, .42, .16, .34); b.add(S.ball, '#8e1216', -1.95, .7, s * .64, .22, .18, .38); b.add(S.ball, c, .72, .98, s * 1.0, .24, .17, .24);
+      b.kind = K.lamp; b.add(S.ball, '#f5f3e6', 1.78, .6, s * .62, .42, .16, .34); b.add(S.ball, '#8e1216', -1.95, .7, s * .64, .22, .18, .38); b.kind = K.car; b.add(S.ball, c, .72, .98, s * 1.0, .24, .17, .24);
       b.box('#0d0f12', .1, .925, s * .74, .03, .03, .3); b.add(S.box, c, .86, .92, s * .69, .84, .05, .06, 0, 0, -.62); b.add(S.box, c, -.38, .98, s * .775, .09, .4, .03, -s * .12);
     }
     b.box('#15171a', 1.99, .42, 0, .05, .14, .9); b.box('#e8e6df', -2.04, .5, 0, .03, .12, .5); b.box('#2a2d31', 1.16, .845, 0, .06, .05, 1.2);
@@ -222,7 +234,7 @@ const World = (() => {
     b.rbox('#d9d8d2', -.55, .3, 0, 3.9, 1.6, 2.05, .2, .08);
     b.rbox(c, 1.85, .3, 0, 1.35, 1.0, 1.98, .4, .1);
     b.kind = K.glass; b.rbox(W, 1.55, 1.18, 0, .9, .42, 1.75, .2, .1); b.kind = K.car;
-    for (let i = 0; i < 6; i++) b.box('#c9c8c2', -2.2 + i * .66, 1.88, 0, .07, .05, 1.8); for (const s of [-1, 1]) { b.add(S.ball, '#f5f3e6', 2.46, .75, s * .7, .16, .2, .34); b.box('#8e1216', -2.5, .7, s * .85, .05, .4, .14); } b.kind = null;
+    for (let i = 0; i < 6; i++) b.box('#c9c8c2', -2.2 + i * .66, 1.88, 0, .07, .05, 1.8); for (const s of [-1, 1]) { b.kind = K.lamp; b.add(S.ball, '#f5f3e6', 2.46, .75, s * .7, .16, .2, .34); b.box('#8e1216', -2.5, .7, s * .85, .05, .4, .14); } b.kind = null;
   }
   function bus(b, c) {
     wheels(b, [-2.4, 2.3], .98, .84); b.kind = K.car;
@@ -284,9 +296,9 @@ const World = (() => {
     const k = r.range(1.05, 1.35) * s; b.add(S.leaf, th.leaf[2], x, y + 2 * s, z, k * 1.25, k * 1.05, k * 1.25, 0, 0, 0); b.add(r.pick(b.lo ? CROWNS_LO : CROWNS), r.pick(th.leaf), x, y + 2.3 * s, z, k, k, k, 0, r() * 6.28);
   }
   function lamp(c, x, z, side) {
-    const { b, g, th, pools } = c;
+    const { b, pools } = c;
     b.add(S.cyl, '#3c4157', x, 0, z, .16, 3, .16); b.box('#3c4157', x + side * .45, 2.95, z, 1, .1, .12);
-    if (th.glow) { g.add(S.ball, '#ffe2a0', x + side * .9, 2.9, z, .42, .3, .42); pools.push([x + side * 1.2, z, 6.5]); } else b.add(S.ball, '#fff3d0', x + side * .9, 2.9, z, .42, .3, .42);
+    b.add(S.ball, '#ffe9bd', x + side * .9, 2.9, z, .42, .3, .42, 0, 0, 0, K.lamp); pools.push([x + side * 1.2, z, 6.5]);
   }
   function umbrella(b, r, x, z, c) { b.add(S.cyl, '#8a6a4a', x, 0, z, .1, 1.7, .1); for (let i = 0; i < 1; i++) b.add(S.cone, c, x, 1.5, z, 1.9, .55, 1.9, 0, r()); b.add(S.cone, '#fff', x, 1.78, z, 1.0, .3, 1.0, 0, r()); }
   function flowers(b, r, x, z, w, d, y = 0) {
@@ -294,17 +306,17 @@ const World = (() => {
     const n = Math.round(w * d * 9); for (let i = 0; i < n; i++) b.add(S.leaf, r.pick(['#b8455c', '#c9a03a', '#ddd8cc', '#b9652f', '#80579a']), x + r.range(-.5, .5) * (w - .25), y + .48, z + r.range(-.5, .5) * (d - .25), .24, .2, .24);
   }
   function awning(c, x, z, len, side, color) { // навес над витриной вдоль улицы; side: куда смотрит улица
-    const { b, th } = c, n = Math.max(3, Math.round(len / .5)), w = len / n;
+    const { b } = c, n = Math.max(3, Math.round(len / .5)), w = len / n;
     for (let i = 0; i < n; i++) b.add(S.box, i % 2 ? '#cfc8ba' : color, x + side * .5, 1.45, z - len / 2 + w * (i + .5), 1.15, .1, w, 0, 0, -side * .38);
-    if (th.glow) c.g.box('#ffd98a', x + side * .03, .35, z, .08, .9, len * .8); else b.box('#3b5570', x + side * .03, .35, z, .08, .9, len * .8);
+    b.add(S.box, '#ffd98a', x + side * .03, .35, z, .08, .9, len * .8, 0, 0, 0, K.lit + .1); c.pools.push([x + side * .9, z, 3.4, len * 1.1]);
   }
 
   function windows(c, x, z, w, d, h) { // окна на южной и боковых стенах
-    const { b, g, th, r } = c, rows = Math.max(1, Math.floor(h / 1.35));
+    const { b, r } = c, rows = Math.max(1, Math.floor(h / 1.35));
     const one = (X, Y, Z, sx, sz) => {
-      const lit = th.glow && r.chance(.62), t = lit ? g : b;
+      const lit = r.chance(.66);
       b.box('#cfc8ba', X, Y - .08, Z, sx > sz ? sx + .18 : sx * .8, .96, sx > sz ? sz * .8 : sz + .18);
-      t.box(lit ? r.pick(['#ffd27a', '#ffc25e', '#ffe3a6']) : '#42586a', X, Y, Z, sx, .8, sz);
+      lit ? b.add(S.box, r.pick(['#ffd27a', '#ffc25e', '#ffe3a6']), X, Y, Z, sx, .8, sz, 0, 0, 0, K.lit + r() * .9) : b.box('#42586a', X, Y, Z, sx, .8, sz);
     };
     for (let k = 0; k < rows; k++) {
       const y = .4 + k * 1.3; if (y + .8 > h) break;
@@ -323,7 +335,7 @@ const World = (() => {
       if (!hip) b.rbox(th.snow ? '#fff' : roof, x, h + rh + .05, z, along ? .3 : L + .5, .16, along ? L + .5 : .3, .06, .03);
       const cx = x + r.range(-.22, .22) * w, cz = z + r.range(-.3, .3) * d; b.box('#b5654a', cx, h + rh * .3, cz, .55, rh * .7 + .7, .55); b.box('#a89c8c', cx, h + rh + .95, cz, .7, .14, .7); b.box('#30283a', cx, h + rh + 1.07, cz, .36, .04, .36);
       if (th.snow) b.box('#fff', cx, h + rh + 1.09, cz + .2, .7, .1, .3);
-      else if (along && w > 3.5 && r.chance(.6)) { const s = r.pick([-1, 1]); b.box(th.glow ? '#ffd27a' : '#8fc3de', x + s * w * .27, h + rh * .42, z - d * .2, .7, .5, .8); }
+      else if (along && w > 3.5 && r.chance(.6)) { const s = r.pick([-1, 1]); b.box('#8fc3de', x + s * w * .27, h + rh * .42, z - d * .2, .7, .5, .8); }
     } else {
       const f = r.pick(th.flats); b.box(f, x, h, z, w, .08, d);
       for (const s of [-1, 1]) { b.box(wall, x + s * (w / 2 - .1), h, z, .3, .5, d + .1); b.box(wall, x, h, z + s * (d / 2 - .1), w + .1, .5, .3); b.box('#cfc8ba', x + s * (w / 2 - .1), h + .48, z, .38, .08, d + .16); b.box('#cfc8ba', x, h + .48, z + s * (d / 2 - .1), w + .16, .08, .38); }
@@ -414,7 +426,7 @@ const World = (() => {
     b.kind = K.gravel; b.box('#6b5138', X - .4, .02, m, 3.3, .1, L - 1.2); b.box('#3f2f22', X - .5, .06, m - .6, 1.5, .1, L - 3.4);
     for (let i = 0; i < 9; i++) b.add(S.leaf, i % 2 ? '#7a5d40' : '#6a4f36', X + .7 + r.range(-.3, .3), -.1, m + 2.6 - i * .5, r.range(.8, 1.3), r.range(.7, 1.2), r.range(.8, 1.2), 0, r() * 6); b.kind = null;
     b.add(S.cyl, '#5d6b75', X - .5, .3, m + 1.8, .5, 5, .5, -Math.PI / 2);
-    for (const u of [WORKS.a, WORKS.b]) { for (let i = 0; i < 8; i++) b.box(i % 2 ? '#d8d4c8' : '#b3241d', X - 1.9 + i * .43, .62, -u, .43, .34, .1); for (const s of [-1.6, 1.3]) b.box('#3a3d42', X + s, 0, -u, .1, .95, .5); for (const s of [-1.6, 1.3]) (th.glow ? c.g : b).add(S.ball, '#ffa62b', X + s, .98, -u, .26, .26, .26); }
+    for (const u of [WORKS.a, WORKS.b]) { for (let i = 0; i < 8; i++) b.box(i % 2 ? '#d8d4c8' : '#b3241d', X - 1.9 + i * .43, .62, -u, .43, .34, .1); for (const s of [-1.6, 1.3]) b.box('#3a3d42', X + s, 0, -u, .1, .95, .5); for (const s of [-1.6, 1.3]) b.add(S.ball, '#ffa62b', X + s, .98, -u, .26, .26, .26, 0, 0, 0, K.lamp); }
     // каток
     b.at(X - .55, 0, m - 2.6); b.kind = K.car; b.rbox('#d39a1e', 0, .45, .1, 1.35, .75, 1.7, .2, .08); b.rbox('#d39a1e', 0, 1.9, .3, 1.35, .12, 1.3, .15, .04); b.kind = null; for (const x of [-.6, .6]) for (const z of [-.25, .85]) b.box('#24262b', x, 1.1, z, .08, .85, .08); b.add(S.cyl, '#8b8e92', .75, .5, -1.1, 1, 1.5, 1, 0, 0, Math.PI / 2); b.add(S.cyl, '#1d1d20', .7, .5, 1.05, 1, 1.4, 1, 0, 0, Math.PI / 2); b.at();
     for (let i = 0; i < 5; i++) { const z = -(WORKS.a + 1 + i * 2); b.add(S.cone, '#d1511f', X + 1.42, .08, z, .42, .85, .42); b.add(S.cone, '#ddd', X + 1.42, .36, z, .3, .34, .3); b.add(S.cone, '#d1511f', X + 1.42, .5, z, .23, .42, .23); }
@@ -433,8 +445,8 @@ const World = (() => {
   // ---------- квартал ----------
   // plan: { feats:[{kind,u}|null ×3], start, finish:street, noTraffic }
   function chunk(i, plan, theme, halfW, level, seed, lazy) { // lazy: сетка достраивается вызовами job
-    const th = THEMES[theme], r = rng(seed * 977 + i * 131 + 7), b = new Builder(), g = new Builder(), grp = new T.Group(); b.lo = g.lo = !plan.fine;
-    const c = { b, g, th, r, pools: [] }; setKinds(th);
+    const th = THEMES[theme], r = rng(seed * 977 + i * 131 + 7), b = new Builder(), grp = new T.Group(); b.lo = !plan.fine;
+    const c = { b, th, r, pools: [] }; setKinds(th);
     const X1 = Math.max(24, halfW + 6);
     // земля и дороги
     b.box(th.ground, 0, -.3, -SEG / 2, X1 * 2, .3, SEG);
@@ -494,9 +506,9 @@ const World = (() => {
       for (let i = 0; i < 5; i++) { b.rbox('#c98f55', 2.25, 0, -4.4 - i * 1.1, .7, .45, .8, .06, .03); for (let q = 0; q < 5; q++) b.add(S.leaf, ['#ff5a4e', '#ffb02e', '#7ccf4a', '#ffe066', '#a855c7'][i], 2.25 + r.range(-.2, .2), .5, -4.4 - i * 1.1 + r.range(-.25, .25), .28, .26, .28); }
     }
     let job = null; const own = grp.userData.own = [];
-    if (g.size) grp.add(mesh(g.geo(), matGlow, false)); own.push(...grp.children.map(o => o.geometry));
+    own.push(...grp.children.map(o => o.geometry));
     job = b.job(G => { grp.add(mesh(G, matWorld)); own.push(G); }); if (!lazy) { job(0); job = null; }
-    if (th.glow) for (const [x, z, s] of c.pools) { const p = new T.Mesh(poolGeo, matPool); p.scale.setScalar(theme == 'night' ? s : s * .6); p.position.set(x, .16, z); p.renderOrder = 2; grp.add(p); }
+    if (c.pools.length) { const p = new T.Mesh(poolsGeo(c.pools), matPool); p.renderOrder = 2; grp.add(p); own.push(p.geometry); } // пятна света под фонарями одной сеткой
     grp.position.z = -i * SEG;
 
     // движение на поперечной улице
@@ -512,7 +524,7 @@ const World = (() => {
           const v0 = r.range(...V) + (ped ? 0 : level * .14), du = ped ? dir * .3 + r.range(-.28, .28) : type == 'scooter' ? r.range(-.45, .45) : r.range(-.12, .12);
           const m = { x: x + v.hl, o, type, ...v, dir, v0, v1: v0, v: v0, k: r.range(.8, 1.15), du, gap: r.range(1.1, 3.6), mood: r.range(0, 5), hold: 0, kerb: -1, ph: r() * 6 };
           o.rotation.y = dir > 0 ? 0 : Math.PI; o.position.set(m.x, .06, -u - du); grp.add(o); L.list.push(m);
-          if (theme == 'night' && !ped) { const p = new T.Mesh(poolGeo, matPool); p.scale.set(5, 3, 3); p.position.set(v.hl + 1.6, .12, 0); p.renderOrder = 2; o.add(p); }
+          if (!ped) { const p = new T.Mesh(poolGeo, matPool); p.scale.set(5, 3, 3); p.position.set(v.hl + 1.6, .12, 0); p.renderOrder = 2; o.add(p); }
           x += v.hl * 2 + (ped ? (r.chance(.3) ? r.range(.8, 3) : r.range(8, 26)) : r.chance(.35) ? r.range(3, 9) : r.range(16, 46)) * dens; // то кучкой, то с большим просветом
         }
         lanes.push(L);
@@ -525,6 +537,11 @@ const World = (() => {
     return { i, grp, lanes, plan, job };
   }
   const poolGeo = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  function poolsGeo(list) {
+    const p = [], uv = [], ix = []; list.forEach(([x, z, w, l = w], i) => { for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { p.push(x + a * w / 2, .16 + i % 3 * .004, z + b * l / 2); uv.push((a + 1) / 2, (b + 1) / 2); } const q = i * 4; ix.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); });
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(ix); return g;
+  }
+  function lamps(k) { uLamp.value = k; matPool.visible = k > .02; matPool.opacity = k * .85; } // огни города: 0 днём, 1 ночью
 
   // ---------- курьер ----------
   const HB8 = S.ball, up2 = Math.PI / 2;
@@ -563,14 +580,17 @@ const World = (() => {
       b.rbox('#e0ab12', 0, -.08, .68, 1.12, 1.2, .82, .1, .06); b.rbox('#241d3d', 0, 1.1, .68, .5, .06, .16, .05, .02); b.box('#fff', 0, .55, 1.09, .62, .4, .02); b.box('#241d3d', 0, 1.12, .92, 1.0, .02, .07); b.box('#241d3d', 0, 1.12, .42, 1.0, .02, .07);
     }));
     man.add(body);
-    const suit = c => { for (const m of [body, a1, a2]) { const g = m.geometry.attributes.color, o = m.userData.base || (m.userData.base = g.array.slice()), a = o.slice(), B = new T.Color('#1f5f66'), N = new T.Color(c); for (let i = 0; i < a.length; i += 3) if (Math.abs(o[i] - B.r) + Math.abs(o[i + 1] - B.g) + Math.abs(o[i + 2] - B.b) < .004) { a[i] = N.r; a[i + 1] = N.g; a[i + 2] = N.b; } g.array.set(a); g.needsUpdate = true; } };
+    // перекраска одежды: исходный цвет детали -> цвет вещи
+    const tint = (m, map) => { const g = m.geometry.attributes.color, o = m.userData.base || (m.userData.base = g.array.slice()), a = o.slice(), L = Object.entries(map).map(([k, v]) => [new T.Color(k), new T.Color(v)]); for (let i = 0; i < a.length; i += 3) for (const [B, N] of L) if (Math.abs(o[i] - B.r) + Math.abs(o[i + 1] - B.g) + Math.abs(o[i + 2] - B.b) < .004) { a[i] = N.r; a[i + 1] = N.g; a[i + 2] = N.b; break; } g.array.set(a); g.needsUpdate = true; };
+    const wear = w => { const m = { '#1f5f66': w.top, '#e4e4e0': w.head, '#262a33': w.legs, '#252a33': w.short ? '#d9a57e' : w.legs, '#d5d3cc': w.feet }; for (const q of [body, a1, a2, l1, l2]) tint(q, m); vis.visible = w.kit.head == 'h1' || w.kit.head == 'h3'; fin.visible = w.kit.head == 'h2'; };
     const arm = cached('arm', b => { b.add(S.cap, '#1f5f66', 0, .02, .06, .21, .68, .21, -Math.PI / 2); b.add(S.cap, '#d9a57e', 0, 0, -.5, .15, .5, .15, -Math.PI / 2); b.add(S.ball, '#1b1c20', 0, 0, -1.0, .2, .18, .22); });
     const a1 = mesh(arm), a2 = mesh(arm.clone()); a1.position.set(.48, .82, -.05); a2.position.set(-.48, .82, -.05); body.add(a1, a2);
-    const leg = cached('cleg', b => { b.add(S.cap, '#262a33', 0, -.75, 0, .27, .85, .29); b.rbox('#d5d3cc', 0, -.88, -.08, .2, .15, .48, .08, .04); });
-    const l1 = mesh(leg), l2 = mesh(leg); l1.position.set(.24, 1.35, .3); l2.position.set(-.24, 1.35, .3); man.add(l1, l2);
+    const vis = mesh(cached('visor', b => { b.rbox('#15161a', 0, 1.24, -.36, .46, .05, .26, .08, .02); b.add(S.ball, '#fff3c4', 0, 1.4, -.36, .14, .12, .1, 0, 0, 0, K.lamp); })), fin = mesh(cached('hfin', b => b.add(S.ball, '#15161a', 0, 1.31, .2, .32, .3, .6))); body.add(vis, fin);
+    const leg = cached('cleg', b => { b.add(S.cap, '#262a33', 0, -.42, 0, .28, .52, .3); b.add(S.cap, '#252a33', 0, -.76, 0, .24, .5, .26); b.rbox('#d5d3cc', 0, -.88, -.08, .2, .15, .48, .08, .04); });
+    const l1 = mesh(leg), l2 = mesh(leg.clone()); l1.position.set(.24, 1.35, .3); l2.position.set(-.24, 1.35, .3); man.add(l1, l2);
     let ph = 0, carry = 0;
     root.userData = {
-      paint, suit, shape(f) { man.scale.x = 1 + .42 * f; body.scale.z = 1 + .2 * f; }, // f: полнота
+      paint, wear, shape(f) { man.scale.x = 1 + .42 * f; body.scale.z = 1 + .2 * f; }, // f: полнота
       pose(dt, speed, carrying, lean, t) {
         ph += dt * (carrying ? 9 : Math.min(12, 2 + speed * .85)) * (speed > .2 ? 1 : 0);
         carry += ((carrying ? 1 : 0) - carry) * Math.min(1, dt * 9);
@@ -604,7 +624,7 @@ const World = (() => {
     return g;
   }
   const ball = () => mesh(cached('ball', b => { b.add(S.ball, '#e9e6dc', 0, 0, 0, .56, .56, .56); for (const [x, y, z] of [[0, .24, 0], [.2, .05, .13], [-.2, .05, .13], [0, .05, -.24], [.14, -.18, -.1], [-.14, -.18, -.1]]) b.add(S.ball, '#23252b', x, y, z, .17, .17, .17); }));
-  function bird() { const g = new T.Group(), b = mesh(cached('bird', b => { b.add(S.cap, '#8d929b', 0, 0, .5, .34, 1, .3, -Math.PI / 2); b.add(S.ball, '#5b626e', 0, .06, -.62, .28, .28, .32); b.add(S.cone, '#c98a2b', 0, .04, -.75, .08, .2, .08, -Math.PI / 2); b.box('#5b626e', 0, 0, .62, .34, .04, .4); })), wg = cached('wing', b => { b.box('#a5aab3', .5, 0, 0, 1, .05, .42); b.box('#4a505b', 1.1, 0, .08, .4, .04, .32); }), l = mesh(wg), r = mesh(wg); r.rotation.y = Math.PI; g.add(b, l, r); g.userData.flap = t => { l.rotation.z = Math.sin(t) * .6; r.rotation.z = Math.sin(t) * .6; }; return g; }
+  function bird() { const g = new T.Group(), b = mesh(cached('bird', b => { b.add(S.cap, '#8d929b', 0, 0, .5, .34, 1, .3, -Math.PI / 2); b.add(S.ball, '#5b626e', 0, .06, -.62, .28, .28, .32); b.add(S.cone, '#c98a2b', 0, .04, -.75, .08, .2, .08, -Math.PI / 2); b.box('#5b626e', 0, 0, .62, .34, .04, .4); })), wg = cached('wing', b => { const P = [[0, -.2], [.55, -.34], [1.3, .3], [.62, .14], [0, .26]], y = .03, up = []; for (let i = 1; i < 4; i++) { const [a, c, d] = [P[0], P[i], P[i + 1]].map(p => [p[0], y, p[1]]), k = v => [v[0], -y, v[2]]; up.push([a, d, c], [k(a), k(c), k(d)]); } b.add(custom(up), '#8f959f', 0, 0, 0); b.add(S.box, '#4a505b', 1.0, .035, .12, .5, .02, .12, 0, -.75); }), l = mesh(wg), r = mesh(wg); r.rotation.y = Math.PI; g.add(b, l, r); g.userData.flap = t => { l.rotation.z = Math.sin(t) * .6; r.rotation.z = Math.sin(t) * .6; }; return g; }
 
-  return { BIKE_COL: { old: '#4f7480', city: '#b3262e', road: '#e6e6e2' }, K, flat, loft, sign, uTime, uWet, WORKS, T, SEG, BLOCK, STREETS, LANES, HILL, STAIR, THEMES, rng, chunk, heightAt, beast, ball, bird, courier, person, mesh, Builder, S, matWorld, matObj, matGlow, matPool, poolGeo };
+  return { BIKE_COL: { old: '#4f7480', city: '#b3262e', road: '#e6e6e2' }, K, flat, loft, sign, uTime, uWet, light, lamps, WORKS, T, SEG, BLOCK, STREETS, LANES, HILL, STAIR, THEMES, rng, chunk, heightAt, beast, ball, bird, courier, person, mesh, Builder, S, matWorld, matObj, matGlow, matPool, poolGeo };
 })();

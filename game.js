@@ -8,8 +8,8 @@ const mmss = t => { t = Math.ceil(Math.abs(t)); return Math.floor(t / 60) + ':' 
 // ---------- сохранение ----------
 const KEY = 'dostavshik-1';
 const newDay = () => ({ n: 1, clock: 0, sta: 100, psy: 80, form: 0, o: 0, m: 0, ok: 0, eve: 0, burn: 0 }); // день, часы смены, стамина, психика, итоги
-const fresh = () => ({ d: newDay(), money: 0, total: 0, done: 0, streak: 0, best: 0, hp: 100, up: { gear: 0, motor: 0, brake: 0, frame: 0, susp: 0, bag: 0 }, seen: {}, sound: true, bike: 'old', own: ['old'], story: [], film: 0, tasks: [], gen: 0, at: 0, nick: '', hero: { legs: 0, stam: 0, react: 0, agil: 0, power: 0, charm: 0 }, st: { ok: 0, m: 0, coins: 0, hits: 0, dodge: 0, streak: 0, spent: 0 }, top: [], last: [] });
-const norm = s => { const f = fresh(); return { ...f, ...s, d: { ...f.d, ...s.d }, up: { ...f.up, ...s.up }, hero: { ...f.hero, ...s.hero }, st: { ...f.st, ...s.st } }; }; // старые сохранения дополняются новыми полями
+const fresh = () => ({ d: newDay(), money: 0, total: 0, done: 0, streak: 0, best: 0, hp: 100, up: { gear: 0, motor: 0, brake: 0, frame: 0, susp: 0, bag: 0 }, seen: {}, sound: true, bike: 'old', own: ['old'], story: [], film: 0, tasks: [], gen: 0, at: 0, nick: '', hero: { legs: 0, stam: 0, react: 0, agil: 0, power: 0, charm: 0 }, wear: { head: 'h0', top: 't0', legs: 'l0', feet: 's0' }, wardrobe: [], st: { ok: 0, m: 0, coins: 0, hits: 0, dodge: 0, clean: 0, streak: 0, spent: 0 }, top: [], last: [] });
+const norm = s => { const f = fresh(); return { ...f, ...s, d: { ...f.d, ...s.d }, up: { ...f.up, ...s.up }, hero: { ...f.hero, ...s.hero }, wear: { ...f.wear, ...s.wear }, st: { ...f.st, ...s.st } }; }; // старые сохранения дополняются новыми полями
 let save = fresh();
 const slot = () => Account.me ? KEY + ':' + (Account.me.fb ? 'fb-' : '') + Account.me.id : KEY; // у каждого аккаунта своё сохранение
 const peek = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
@@ -58,19 +58,44 @@ const UPS = [
   { k: 'susp', n: 'Подвеска', d: 'Горки и лестницы даются легче', cost: 200, i: 'M8 3h8M8 21h8M16 6l-8 3 8 3-8 3 8 3' },
   { k: 'bag', n: 'Термосумка', d: 'За заказ платят больше на 8%', cost: 300, i: 'M5 8h14l-1 13H6zM9 8V6a3 3 0 0 1 6 0v2' }
 ];
+// Способности растут сами: by говорит, от чего, need: сколько нужно на каждый уровень
 const HERO = [
-  { k: 'legs', n: 'Ноги', d: 'Обычный ход быстрее на 3%', cost: 220, i: 'M9 3v8l-3 9h5M15 3v8l3 9h-5M9 11h6' },
-  { k: 'stam', n: 'Выносливость', d: 'Сил на рывок больше на 20%', cost: 180, i: 'M12 20C5 15 3 11 3 8a4.5 4.5 0 0 1 9-1 4.5 4.5 0 0 1 9 1c0 3-2 7-9 12z' },
-  { k: 'react', n: 'Реакция', d: 'После помех приходит в себя быстрее на 13%', cost: 180, i: 'M12 7v5l4 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18' },
-  { k: 'agil', n: 'Ловкость', d: 'Легче увернуться от зверей, мяча и птиц', cost: 200, i: 'M4 17c4 0 4-10 8-10s4 10 8 10M17 14l3 3-3 3' },
-  { k: 'power', n: 'Сила', d: 'По лестницам и ремонту идёт быстрее на 15%', cost: 160, i: 'M4 9v6M7 7v10M17 7v10M20 9v6M7 12h10' },
-  { k: 'charm', n: 'Обаяние', d: 'Чаевые больше на 8%', cost: 260, i: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8 14c2 3 6 3 8 0M9 9v.5M15 9v.5' }
+  { k: 'legs', n: 'Ноги', d: 'Обычный ход быстрее на 3%', by: 'trips', need: [2, 6, 13, 24, 40], i: 'M9 3v8l-3 9h5M15 3v8l3 9h-5M9 11h6' },
+  { k: 'stam', n: 'Выносливость', d: 'Сил на рывок больше на 20%', by: 'trips', need: [3, 8, 16, 28, 45], i: 'M12 20C5 15 3 11 3 8a4.5 4.5 0 0 1 9-1 4.5 4.5 0 0 1 9 1c0 3-2 7-9 12z' },
+  { k: 'power', n: 'Сила', d: 'По лестницам и ремонту идёт быстрее на 15%', by: 'trips', need: [4, 10, 19, 32, 50], i: 'M4 9v6M7 7v10M17 7v10M20 9v6M7 12h10' },
+  { k: 'react', n: 'Реакция', d: 'После помех приходит в себя быстрее на 13%', by: 'dodge', need: [15, 50, 110, 200, 340], i: 'M12 7v5l4 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18' },
+  { k: 'agil', n: 'Ловкость', d: 'Легче увернуться от зверей, мяча и птиц', by: 'dodge', need: [30, 80, 160, 280, 450], i: 'M4 17c4 0 4-10 8-10s4 10 8 10M17 14l3 3-3 3' },
+  { k: 'charm', n: 'Обаяние', d: 'Чаевые больше на 8%', by: 'clean', need: [2, 5, 10, 18, 30], i: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8 14c2 3 6 3 8 0M9 9v.5M15 9v.5' }
 ];
-const SUITS = ['#1f5f66', '#7a2c2f', '#2c4a86', '#4c3a78', '#2b2d33', '#b07a1c'], suit = () => SUITS[Math.min(5, Math.floor(Object.values(save.hero).reduce((a, b) => a + b, 0) / 5))];
+const plural = (n, w) => w[n % 10 == 1 && n % 100 != 11 ? 0 : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 1 : 2];
+const GROW = { trips: [() => save.done, ['поездка', 'поездки', 'поездок']], dodge: [() => save.st.dodge, ['уклонение', 'уклонения', 'уклонений']], clean: [() => save.st.clean, ['поездка без аварий', 'поездки без аварий', 'поездок без аварий']] };
+function grow() { // пересчитывает уровни по опыту и возвращает то, что выросло
+  return HERO.filter(u => { const v = GROW[u.by][0](), l = u.need.filter(n => v >= n).length; if (l <= save.hero[u.k]) return false; save.hero[u.k] = l; return true; });
+}
+// ---------- одежда: fx складываются в gear() ----------
+const WEAR = [
+  { k: 'head', n: 'Шлем', list: [
+    { k: 'h0', n: 'Простой шлем', d: 'Выдали на базе', cost: 0, c: '#e4e4e0' }, { k: 'h1', n: 'Шлем с козырьком', d: 'Столкновения и помехи портят настроение на 25% меньше', cost: 280, c: '#2f7d4f', fx: { calm: .25 } },
+    { k: 'h2', n: 'Аэрошлем', d: 'Силы на рывок тратятся на 15% медленнее', cost: 620, c: '#b3262e', fx: { boost: .15 } }, { k: 'h3', n: 'Шлем с фонарём', d: 'После удара Костя приходит в себя на 20% быстрее', cost: 900, c: '#23262d', fx: { react: .2 } }] },
+  { k: 'top', n: 'Куртка', list: [
+    { k: 't0', n: 'Форменная куртка', d: 'Выдали на базе', cost: 0, c: '#1f5f66' }, { k: 't1', n: 'Ветровка', d: 'Ход быстрее на 3%', cost: 380, c: '#c2452f', fx: { speed: .03 } },
+    { k: 't2', n: 'Дождевик', d: 'В дождь тормоза и настроение как в сухую погоду', cost: 450, c: '#2c5fa3', fx: { dry: 1 } }, { k: 't3', n: 'Тёплая парка', d: 'Зимой и вечером стамина тратится на 25% медленнее', cost: 700, c: '#5b6b3a', fx: { warm: .25 } },
+    { k: 't4', n: 'Кожаная куртка', d: 'Чаевые больше на 10%', cost: 1500, c: '#2b2420', fx: { tips: .1 } }] },
+  { k: 'legs', n: 'Штаны', list: [
+    { k: 'l0', n: 'Рабочие брюки', d: 'Свои, ещё с офиса', cost: 0, c: '#262a33' }, { k: 'l1', n: 'Джинсы', d: 'Столкновения и помехи портят настроение на 10% меньше', cost: 240, c: '#3b5a86', fx: { calm: .1 } },
+    { k: 'l2', n: 'Велошорты', d: 'Ход быстрее на 2%', cost: 420, c: '#17181d', short: 1, fx: { speed: .02 } }, { k: 'l3', n: 'Брюки с флисом', d: 'Зимой и вечером стамина тратится на 15% медленнее', cost: 560, c: '#5a4a3c', fx: { warm: .15 } }] },
+  { k: 'feet', n: 'Обувь', list: [
+    { k: 's0', n: 'Старые кеды', d: 'Протёрлись, зато привычные', cost: 0, c: '#d5d3cc' }, { k: 's1', n: 'Беговые кроссовки', d: 'Стамина тратится на 10% медленнее', cost: 350, c: '#e4572e', fx: { sta: .1 } },
+    { k: 's2', n: 'Треккинговые ботинки', d: 'По лестницам и ремонту быстрее на 20%', cost: 480, c: '#6b4a2c', fx: { stairs: .2 } }, { k: 's3', n: 'Яркие кроссовки', d: 'Чаевые больше на 5%', cost: 950, c: '#2fd0a0', fx: { tips: .05 } }] }
+];
+const worn = k => { const w = WEAR.find(x => x.k == k).list; return w.find(x => x.k == save.wear[k]) || w[0]; };
+const look = () => ({ head: worn('head').c, top: worn('top').c, legs: worn('legs').c, feet: worn('feet').c, short: worn('legs').short || 0, kit: { ...save.wear } });
+const gear = () => { const g = { speed: 0, boost: 0, calm: 0, react: 0, dry: 0, warm: 0, tips: 0, sta: 0, stairs: 0 }; for (const w of WEAR) for (const [k, v] of Object.entries(worn(w.k).fx || {})) g[k] += v; return g; };
 // форма курьера: худеет от заказов и прокачки
 const fit = () => Math.min(1, (save.done * .8 + Object.values(save.hero).reduce((a, b) => a + b, 0) * 1.4) / 34);
-const dress = () => { hero.userData.shape(1 - fit()); hero.userData.paint(bike().c, bike().k); hero.userData.suit(suit()); rideUI(); };
-const MAXUP = 5, grp = u => HERO.includes(u) ? save.hero : save.up, upCost = u => Math.round(u.cost * 1.65 ** grp(u)[u.k] / 10) * 10;
+const dress = () => { grow(); G = gear(); hero.userData.shape(1 - fit()); hero.userData.paint(bike().c, bike().k); hero.userData.wear(look()); rideUI(); };
+let G = gear(); // бонусы одежды
+const MAXUP = 5, upCost = u => Math.round(u.cost * 1.65 ** save.up[u.k] / 10) * 10;
 // speed: ход, hit: урон от ударов, rough: лёгкость на горках, pay: оплата, regen: восстановление сил, brake: тормоза
 const BIKES = [
   { k: 'old', n: 'Самокат', d: 'Старый, без мотора. Едет медленнее на 10%, зато свой', cost: 0, c: '#4f7480', speed: .9 },
@@ -94,14 +119,20 @@ function makeTasks() { save.tasks = save.tasks.filter(t => TASKS[t.k]); while (s
 // ---------- сцена ----------
 const cv = $('cv'), ren = new T.WebGLRenderer({ canvas: cv, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
 ren.shadowMap.enabled = true; ren.shadowMap.type = T.PCFSoftShadowMap; ren.shadowMap.autoUpdate = false; ren.toneMapping = T.ACESFilmicToneMapping; ren.toneMappingExposure = 1.02;
-const scene = new T.Scene(), cam = new T.PerspectiveCamera(32, 1, 10, 220), sun = new T.DirectionalLight(), pmrem = new T.PMREMGenerator(ren), skies = {};
-// небо для отражений и рассеянного света
-function sky(name) {
-  if (skies[name]) return skies[name]; const [top, hor, gr] = THEMES[name].sky, s = new T.Scene(), g = new T.SphereGeometry(10, 32, 24), p = g.attributes.position, c = new Float32Array(p.count * 3), a = new T.Color(), A = new T.Color(top), H = new T.Color(hor), G = new T.Color(gr);
-  for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 10; if (y > 0) a.copy(H).lerp(A, Math.pow(y, .55)); else a.copy(H).lerp(G, Math.min(1, -y * 5)); a.toArray(c, i * 3); }
-  g.setAttribute('color', new T.BufferAttribute(c, 3)); s.add(new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide })));
-  const q = new T.Mesh(new T.SphereGeometry(1.1, 12, 8), new T.MeshBasicMaterial({ color: new T.Color(THEMES[name].sun[0]).multiplyScalar(name == 'night' ? 2 : 9) })); q.position.set(...THEMES[name].dir).normalize().multiplyScalar(8.5); s.add(q);
-  return skies[name] = pmrem.fromScene(s, .02).texture;
+const scene = new T.Scene(), cam = new T.PerspectiveCamera(32, 1, 10, 220), sun = new T.DirectionalLight(), pmrem = new T.PMREMGenerator(ren);
+// небо для отражений и рассеянного света; l: свет из World.light
+function sky(l) {
+  const s = new T.Scene(), g = new T.SphereGeometry(10, 32, 24), p = g.attributes.position, c = new Float32Array(p.count * 3), a = new T.Color();
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 10; if (y > 0) a.copy(l.hor).lerp(l.top, Math.pow(y, .55)); else a.copy(l.hor).lerp(l.gr, Math.min(1, -y * 5)); a.toArray(c, i * 3); }
+  g.setAttribute('color', new T.BufferAttribute(c, 3)); const m = new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide }), q = new T.Mesh(new T.SphereGeometry(1.1, 12, 8), new T.MeshBasicMaterial({ color: l.sun.clone().multiplyScalar(Math.min(9, l.int * 2 - l.lamp * 1.6)) })); s.add(new T.Mesh(g, m));
+  q.position.set(...l.dir).normalize().multiplyScalar(8.5); s.add(q); const rt = pmrem.fromScene(s, .02); g.dispose(); m.dispose(); q.geometry.dispose(); q.material.dispose(); return rt;
+}
+let Lt = null, skyRT = null, skyK = ''; // свет сейчас, небо и для какого часа оно посчитано
+function daylight() { // свет города по часам смены: каждый кадр двигаем солнце, небо пересчитываем раз в 15 игровых минут
+  const c = clamp(save.d.eve ? 1 : save.d.clock / day.LEN, 0, 1), th = THEMES[R.o.theme], wet = R.o.rain, k = [Math.round(c * 48), !!th.snow, !!wet].join(); Lt = World.light(c, th.snow);
+  if (wet) { const g = Lt.hor.r * .3 + Lt.hor.g * .59 + Lt.hor.b * .11, G = new T.Color(g * .92, g * .97, g * 1.05); Lt.int *= .38; Lt.env *= 1.25; Lt.lamp = Math.max(Lt.lamp, .3); Lt.hor.lerp(G, .6); Lt.top.lerp(G, .5); }
+  sun.color.copy(Lt.sun); sun.intensity = Lt.int; World.matWorld.envMapIntensity = Lt.env; World.lamps(Lt.lamp); beam.visible = Lt.lamp > .45; birds.forEach(b => b.visible = Lt.lamp < .8 && !wet);
+  if (k != skyK) { skyK = k; const old = skyRT; skyRT = sky(Lt); scene.environment = skyRT.texture; old?.dispose(); }
 }
 sun.castShadow = true; sun.shadow.bias = -.0006; sun.shadow.normalBias = .04; scene.add(sun, sun.target);
 // уровни качества: мегапиксели, сглаживание, карта теней, тени раз в N кадров, затенение в углах
@@ -117,7 +148,7 @@ function resize() {
   const r = Math.max(viewW, viewH * 1.15) / 2 + 4, c = sun.shadow.camera; c.left = c.bottom = -r; c.right = c.top = r; c.near = 1; c.far = 140; c.updateProjectionMatrix();
   const ms = Math.min(q[2], Math.min(innerWidth, innerHeight) < 600 ? 1536 : 2048); if (sun.shadow.mapSize.x != ms) { sun.shadow.mapSize.set(ms, ms); sun.shadow.map?.dispose(); sun.shadow.map = null; }
   if (R && viewW / 2 > R.builtW + 3) { dropChunks(); R.builtW = viewW / 2; R.warm = 0; syncChunks(); }
-  if (R) camera(0, true);
+  if (R?.still) { R.s = stillS(); syncChunks(); } if (R) camera(0, true);
 }
 const hero = World.courier(); hero.scale.setScalar(1.15); scene.add(hero);
 const beam = new T.Mesh(World.poolGeo, World.matPool); beam.scale.set(4, 1, 7); beam.position.set(0, .2, -4); hero.add(beam);
@@ -141,7 +172,7 @@ const pm = {}; const partMat = c => pm[c] || (pm[c] = new T.MeshLambertMaterial(
 // снег и птицы
 const snow = (() => { const n = 260, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { p[i * 3] = Math.random() * 80 - 40; p[i * 3 + 1] = Math.random() * 26; p[i * 3 + 2] = Math.random() * 80 - 40; } const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); const o = new T.Points(g, new T.PointsMaterial({ color: '#fff', size: .32, transparent: true, opacity: .9 })); o.frustumCulled = false; scene.add(o); return o; })();
 const rain = (() => { const n = 300, p = new Float32Array(n * 6); for (let i = 0; i < n; i++) { const x = Math.random() * 80 - 40, y = Math.random() * 30, z = Math.random() * 80 - 40; p.set([x, y, z, x + .12, y + 1.9, z], i * 6); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); const o = new T.LineSegments(g, new T.LineBasicMaterial({ color: '#cfdcea', transparent: true, opacity: .42 })); o.frustumCulled = false; scene.add(o); return o; })();
-const birds = [0, 1, 2, 3, 4].map(i => { const g = new T.Group(), geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute([0, 0, -.3, 0, 0, .3, 1.1, 0, .25], 3)); geo.computeVertexNormals(); const mt = new T.MeshBasicMaterial({ color: '#fff', side: T.DoubleSide }), a = new T.Mesh(geo, mt), b = new T.Mesh(geo, mt); b.scale.x = -1; a.castShadow = b.castShadow = true; g.add(a, b); scene.add(g); g.userData = { a, b, i }; return g; });
+const birds = [0, 1, 2, 3, 4, 5].map(i => { const b = World.bird(); b.scale.setScalar(.85); b.userData.i = i; scene.add(b); return b; });
 
 // ---------- заказы ----------
 const PEOPLE = [['Тётя Зина', 'молоко, батон, кефир'], ['Студент Паша', 'пельмени, кетчуп, кола'], ['Семья Орловых', 'арбуз, йогурты, подгузники'], ['Дядя Гена', 'сёмга, лимон, укроп'], ['Кафе «Мята»', 'сливки, мята, клубника'], ['Бабушка Рая', 'мука, яйца, яблоки'], ['Офис на пятом', 'пицца, вода, мандарины'], ['Художница Лера', 'сыр, виноград, багет'], ['Тренер Артём', 'творог, бананы, гречка'], ['Котовладелец Юра', 'корм, сметана, рыба'], ['Именинница Соня', 'торт, свечи, лимонад'], ['Пекарь Ашот', 'сахар, корица, масло']];
@@ -151,25 +182,26 @@ const level = () => Math.min(6.5, save.done / 3);
 function offer(kind, busy = [], theme = 'old') { // busy: чьи заказы уже висят в телефоне
     const K = KINDS[kind], P = pick(PEOPLE.filter(p => !busy.includes(p[0]))), n = K.b[0] + Math.floor(Math.random() * (K.b[1] - K.b[0] + 1)), street = Math.floor(Math.random() * 3), rain = theme != 'winter' && save.done > 0 && Math.random() < .34, pay = Math.round(n * 17 * K.pay * (1 + save.up.bag * .08) * (bike().pay || 1) * (1 + rank() * .05) * (rain ? 1.2 : 1) / 5) * 5;
     const limit = Math.round((n * SEG) / 9 * (K.k + level() * .006) + 2 + n * .3 + (rain ? 3 : 0));
-    return { rain, n, theme, street, pay, tip: Math.round(pay * K.tip * (1 + save.hero.charm * .08) / 5) * 5, limit, kind: K.n, who: P[0], what: P[1], house: 2 + Math.floor(Math.random() * 88), seed: 1 + Math.floor(Math.random() * 1e5) };
+    return { rain, n, theme, street, pay, tip: Math.round(pay * K.tip * (1 + save.hero.charm * .08 + G.tips) / 5) * 5, limit, kind: K.n, who: P[0], what: P[1], house: 2 + Math.floor(Math.random() * 88), seed: 1 + Math.floor(Math.random() * 1e5) };
 }
 
 // ---------- поездка ----------
 let R = null, mode = 'menu', paused = false;
 const chunks = new Map();
-function dropChunks() { for (const c of chunks.values()) free(c); chunks.clear(); }
+function dropChunks() { for (const c of chunks.values()) free(c); chunks.clear(); if (R?.walk) for (const w of R.walk.splice(0)) scene.remove(w.o); }
 function free(c) { scene.remove(c.grp); for (const g of c.grp.userData.own) g.dispose(); c.crit?.forEach(a => a.o.forEach(m => scene.remove(m))); }
 function applyTheme(name, wet) {
-  const th = THEMES[name]; World.uWet.value = wet ? 1 : 0; rain.visible = !!wet; Sound.rain(wet && mode == 'ride'); sun.color.set(th.sun[0]); sun.intensity = th.sun[1] * (wet ? .38 : 1); scene.environment = sky(name); World.matWorld.envMapIntensity = th.sky[3] * (wet ? 1.25 : 1);
-  scene.background = new T.Color(th.ground); snow.visible = !!th.snow; beam.visible = name == 'night'; birds.forEach(b => b.visible = name != 'night' && !wet);
+  const th = THEMES[name]; World.uWet.value = wet ? 1 : 0; rain.visible = !!wet; Sound.rain(wet && mode == 'ride'); scene.background = new T.Color(th.ground); snow.visible = !!th.snow; daylight();
 }
 function newRun(o, bot) {
   dropChunks(); parts.splice(0).forEach(p => scene.remove(p.m));
-  R = { slowT: 0, slowK: 1, dodge: 0, birdT: 7 + Math.random() * 6, o, bot, s: bot && mode == 'menu' ? 10 : 7, street: 1, x: 0, speed: 0, path: null, q: 0, energy: 1, boost: false, brake: false, boosting: false, t: 0, hp: bot ? 100 : save.hp, fine: 0, inv: 0, stun: 0, fix: 0, off: 0, head: 0, lean: 0, camX: 0, shake: 0, hits: 0, fin: 0, done: false, plans: [], freeSt: 1, rnd: World.rng(o.seed), level: bot && mode == 'menu' ? 3 : level(), builtW: viewW / 2, steps: 0 };
-  dress(); hero.visible = true; dropBird(); $('splat').classList.remove('on'); applyTheme(o.theme, o.rain);
+  R = { slowT: 0, slowK: 1, dodge: 0, birdT: 7 + Math.random() * 6, o, bot, s: bot && mode == 'menu' ? stillS() : 7, still: !!bot && mode == 'menu', street: 1, x: 0, speed: 0, path: null, q: 0, energy: 1, boost: false, brake: false, boosting: false, t: 0, hp: bot ? 100 : save.hp, fine: 0, inv: 0, stun: 0, fix: 0, off: 0, head: 0, lean: 0, camX: 0, shake: 0, hits: 0, fin: 0, done: false, plans: [], freeSt: 1, rnd: World.rng(o.seed), level: bot && mode == 'menu' ? 3 : level(), builtW: viewW / 2, steps: 0 };
+  dress(); hero.visible = !R.still; if (R.still) R.inv = 1e9; dropBird(); $('splat').classList.remove('on'); applyTheme(o.theme, o.rain);
   mark.visible = o.n < 900; mark.position.set(STREETS[o.street], 0, -(o.n * SEG + 11));
-  R.cust = null; syncChunks(); hintUpdate();
+  R.cust = null; syncChunks(); if (R.still) walkers(); hintUpdate();
 }
+// в заставке на экране перекрёсток между названием игры и кнопками
+const stillS = () => 3 * SEG + 26 - viewH * (portrait ? .23 : .3);
 function plan(i) {
   while (R.plans.length <= i) {
     const n = R.plans.length, r = R.rnd, o = R.o, p = { feats: [null, null, null], start: n == 0, noTraffic: n >= o.n - 1 };
@@ -181,7 +213,7 @@ function plan(i) {
         if (r.chance(bad)) { const kind = r.pick(R.level < 1 ? ['hole', 'hill', 'stairs', 'puddle'] : ['hole', 'hole', 'hill', 'stairs', 'works', 'puddle']); p.feats[k] = kind == 'hole' || kind == 'puddle' ? { kind, u: r.range(8, 15) } : { kind }; }
       }
     }
-    p.crit = [null, null, null]; if (n > 0 && n < o.n) for (let k = 0; k < 3; k++) { const f = p.feats[k]; if (!f && r.chance(.3 + R.level * .02)) { const kind = r.pick(['dog', 'cat', 'ball']); p.crit[k] = { kind, u: kind == 'dog' ? r.range(4, 7) : r.range(9, 14), side: r.pick([-1, 1]) }; } }
+    p.crit = [null, null, null]; if (n > 0 && n < o.n) for (let k = 0; k < 3; k++) { const f = p.feats[k]; if (!f && r.chance(R.still ? .8 : .3 + R.level * .02)) { const kind = r.pick(['dog', 'cat', 'ball']); p.crit[k] = { kind, u: kind == 'dog' ? r.range(4, 7) : r.range(9, 14), side: r.pick([-1, 1]) }; } }
     R.plans.push(p);
   }
   return R.plans[i];
@@ -231,24 +263,24 @@ let tipT = 0;
 function tip(k, text) { if (R.bot || k && save.seen[k]) return; if (k) save.seen[k] = 1; $('tip').textContent = text; $('tip').classList.add('on'); tipT = 3.4; }
 
 function hurt(d, text, stun, soft) {
-  d *= (1 - save.up.frame * .12) * (bike().hit || 1); R.hp = Math.max(0, R.hp - d); R.hits++; R.inv = 2.2 + stun; R.stun = stun * day.daze(); R.speed = 0; R.shake = soft ? .35 : .9;
+  d *= (1 - save.up.frame * .12) * (bike().hit || 1); R.hp = Math.max(0, R.hp - d); R.hits++; R.inv = 2.2 + stun; R.stun = stun * day.daze() * (1 - G.react); R.speed = 0; R.shake = soft ? .35 : .9;
   soft ? Sound.bump() : Sound.hit(); if (mode == 'ride') { try { navigator.vibrate?.(soft ? 60 : 160); } catch (e) {} $('flash').style.opacity = soft ? .18 : .38; setTimeout(() => $('flash').style.opacity = 0, 90); }
   burst(R.x, 1.4, -R.s, soft ? 8 : 18, ['#ffd21f', '#e8504a', '#7ccf4a', '#fff', '#8a8494']); float(text); float('−' + Math.round(d) + '% ' + ride() + 'а', 28);
-  sad(soft ? 1.5 : 2.5); if (R.hp <= 0) { R.fix = 5; sad(3); float('Ремонт на дороге', -30); tip('', Ride() + ' сломался. Курьер чинит его на месте'); }
+  sad(soft ? 1.5 : 2.5); if (R.hp <= 0) { R.fix = 5; sad(3); float('Ремонт на дороге', -30); tip('', Ride() + ' сломался. Ремонт на месте займёт 15 минут'); }
 }
-const sad = v => { if (mode == 'ride' && day.mind(-v)) tip('', 'Костя выгорел. После этого заказа он поедет домой'); }; // неприятности бьют по настроению
+const sad = v => { if (mode == 'ride' && day.mind(-v * (1 - G.calm))) tip('', 'Костя выгорел. После этого заказа он поедет домой'); }; // неприятности бьют по настроению
 // ---------- живые помехи ----------
 function hinder(t, k, stun, dmg, text) { // помеха сбивает темп: пауза, потом вялый ход
-  const q = 1 - save.hero.react * .13; R.slowT = t * q; R.slowK = k; R.stun = stun * q * day.daze(); sad(dmg ? 1 : 3); if (stun) R.speed *= .25; R.inv = 1.2; R.shake = .3; R.hp = Math.max(0, R.hp - dmg * (1 - save.up.frame * .12) * (bike().hit || 1)); float(text); if (dmg) float('−' + dmg + '% ' + ride() + 'а', 28); try { if (mode == 'ride') navigator.vibrate?.(60); } catch (e) {}
+  const q = (1 - save.hero.react * .13) * (1 - G.react); R.slowT = t * q; R.slowK = k; R.stun = stun * q * day.daze(); sad(dmg ? 1 : 3); if (stun) R.speed *= .25; R.inv = 1.2; R.shake = .3; R.hp = Math.max(0, R.hp - dmg * (1 - save.up.frame * .12) * (bike().hit || 1)); float(text); if (dmg) float('−' + dmg + '% ' + ride() + 'а', 28); try { if (mode == 'ride') navigator.vibrate?.(60); } catch (e) {}
   if (R.hp <= 0) { R.fix = 5; float('Ремонт на дороге', -30); }
 }
-function dodged() { R.dodge++; float('Увернулся!'); Sound.coin(4); }
+function dodged(t = 'Увернулся!') { R.dodge++; float(t); Sound.coin(4); }
 const birdM = World.bird(), dropM = new T.Mesh(new T.SphereGeometry(.24, 10, 8), new T.MeshLambertMaterial({ color: '#f4f3ea' })), aim = new T.Mesh(new T.RingGeometry(.8, 1.02, 32).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ff3b57', transparent: true, opacity: .9, depthWrite: false, toneMapped: false })); aim.renderOrder = 3; birdM.scale.setScalar(1.5); scene.add(birdM, dropM, aim);
 function dropBird() { birdM.visible = dropM.visible = aim.visible = false; if (R) R.bird = null; }
 function critters(dt, i, u, P, cruise) {
   const free = !R.inv && !R.done && !R.path, near = 1 - save.hero.agil * .09, px = R.x + R.off;
   for (const [, c] of chunks) for (const a of c.crit) {
-    const m = a.o[0], X = STREETS[a.k], mine = a.k == R.street && !R.path, d = a.s - R.s; a.t += dt;
+    if (R.still && a.kind != 'ball') continue; const m = a.o[0], X = STREETS[a.k], mine = a.k == R.street && !R.path, d = a.s - R.s; a.t += dt;
     if (a.kind == 'dog') {
       if (a.st == 0) { m.userData.pose(a.t * 5, .12); if (mine && !R.done && d < 9 && d > 0) tip('dog', 'Собака! Рывок поможет оторваться, а резкий тормоз пропустит её вперёд'); if (mine && !R.done && d < -4.5 && d > -9) { a.st = 1; a.t = 0; Sound.bark(); } }
       else if (a.st == 1) { // погоня
@@ -271,25 +303,44 @@ function critters(dt, i, u, P, cruise) {
   // птица целится туда, где курьер окажется, если не сменит темп
   if (R.bird) { const b = R.bird; b.t += dt; const k = b.t / b.T; birdM.position.set(b.x + (b.t - b.T) * 2.2, 8.5, -(b.s + (b.t - b.T) * 7)); birdM.rotation.y = -.3; birdM.userData.flap(b.t * 13); dropM.visible = k > .25 && k < 1; dropM.position.set(b.x, Math.max(.2, 8 * (1 - ((k - .25) / .75) ** 2)), -b.s); aim.visible = k < 1; aim.position.set(b.x, .25, -b.s); aim.scale.setScalar(1.9 - .9 * Math.min(1, k));
     if (k >= 1 && !b.f) { b.f = 1; burst(b.x, .2, -b.s, 9, ['#f4f3ea', '#d9d8c8'], 3.5, .5); Sound.splat(); if (Math.abs(R.s - b.s) < 1.7 * near && Math.abs(px - b.x) < 1.3 && !R.done) { hinder(2.3, .55, 0, 0, 'Птица попала!'); if (mode == 'ride') { $('splat').classList.add('on'); clearTimeout(R.sp); R.sp = setTimeout(() => $('splat').classList.remove('on'), 1900); } } else if (!R.path) dodged(); } if (b.t > b.T + 1.6) { dropBird(); R.birdT = 9 + Math.random() * 11; } }
-  else if (!R.done && !R.path && (R.birdT -= dt) < 0 && u < 7 && i > 0 && i < R.o.n - 1 && R.speed > 5 && !P.feats[R.street] && !P.crit[R.street]) { const T1 = 1.35; R.bird = { t: 0, T: T1, x: R.x, s: R.s + R.speed * T1 }; birdM.visible = true; Sound.caw(); tip('bird', 'Птица целится в красный круг. Смени темп, чтобы не попасть под него'); }
+  else if (!R.still && !R.done && !R.path && (R.birdT -= dt) < 0 && u < 7 && i > 0 && i < R.o.n - 1 && R.speed > 5 && !P.feats[R.street] && !P.crit[R.street]) { const T1 = 1.35; R.bird = { t: 0, T: T1, x: R.x, s: R.s + R.speed * T1 }; birdM.visible = true; Sound.caw(); tip('bird', 'Птица целится в красный круг. Смени темп, чтобы не попасть под него'); }
+}
+// ---------- жизнь города на заставке ----------
+function walkers() { // прохожие вдоль улиц
+  R.walk = []; const r = World.rng(R.o.seed + 5), w = THEMES[R.o.theme].snow; for (const [i, c] of chunks) for (let k = 0; k < 3; k++) { const f = c.plan.feats[k]; if (f && f.kind != 'hole' && f.kind != 'puddle' || !r.chance(.8)) continue; for (let n = r.int(1, 2); n--;) { const o = World.person(r, w), side = r.pick([-1, 1]); scene.add(o); R.walk.push({ o, x: STREETS[k] + side * r.range(2.35, 2.75), a: i * SEG + 1.5, b: i * SEG + 20.5, s: i * SEG + r.range(2, 20), dir: r.pick([-1, 1]), v: r.range(1.1, 2.2), hold: 0, t: r.range(1, 6), ph: r() * 6, k: 0 }); } }
+}
+function idle(dt) {
+  for (const [ci, c] of chunks) for (const L of c.lanes) traffic(L, ci * SEG, dt, 1e4);
+  for (const w of R.walk) { // идут, останавливаются, разворачиваются
+    w.t -= dt; if (w.t < 0) { w.t = rnd(2, 7); const q = Math.random(); if (q < .3) w.hold = rnd(1, 3); else if (q < .4) w.dir = -w.dir; } if (w.hold > 0) w.hold -= dt; if (w.s > w.b) w.dir = -1; if (w.s < w.a) w.dir = 1;
+    w.k += ((w.hold > 0 ? 0 : 1) - w.k) * Math.min(1, dt * 5); w.s += w.v * w.k * w.dir * dt; w.ph += w.v * w.k * dt * 4.2; const u = w.o.userData, a = w.k * .55; u.l.rotation.z = Math.sin(w.ph) * a; u.q.rotation.z = -Math.sin(w.ph) * a;
+    let e = (w.dir > 0 ? Math.PI / 2 : -Math.PI / 2) - w.o.rotation.y; w.o.rotation.y += e * Math.min(1, dt * 6); w.o.position.set(w.x, .1 + Math.abs(Math.sin(w.ph)) * .06 * w.k, -w.s);
+  }
+  for (const [i, c] of chunks) for (const a of c.crit) if (a.kind != 'ball') { // собаки и кошки бродят по своему кварталу
+    const m = a.o[0], cat = a.kind == 'cat', X = STREETS[a.k]; a.t += dt; a.w = (a.w ?? rnd(0, 3)) - dt;
+    if (!a.go) { m.userData.pose(a.t * (cat ? 2 : 5), .08); if (a.w < 0) a.go = { x: X + (Math.random() < .35 ? -Math.sign(a.x - X) : Math.sign(a.x - X)) * rnd(2.1, 2.6), s: i * SEG + rnd(3, 19), v: Math.random() < .3 ? 5.5 : cat ? 1.8 : 2.6 }; }
+    else { const g = a.go, dx = g.x - a.x, ds = g.s - a.s, D = Math.hypot(dx, ds), q = Math.min(D, g.v * dt); if (D < .1) { a.go = null; a.w = rnd(1.5, 6); } else { a.x += dx / D * q; a.s += ds / D * q; a.ph += dt * g.v * 2.3; m.userData.pose(a.ph, Math.min(1, g.v / 4)); let e = Math.atan2(ds, dx) - m.rotation.y; e = Math.atan2(Math.sin(e), Math.cos(e)); m.rotation.y += e * Math.min(1, dt * 7); } }
+    m.position.set(a.x, .1, -a.s);
+  }
 }
 function update(dt) {
+  if (R.still) { idle(dt); critters(dt, 0, 0, null, 9); return; }
   const o = R.o, U = save.up; R.t += (mode == 'ride' && !R.done) ? dt : 0; R.inv = Math.max(0, R.inv - dt); R.shake = Math.max(0, R.shake - dt * 1.6);
   const i = Math.floor(R.s / SEG), u = R.s - i * SEG, P = plan(i), f = R.path ? null : P.feats[R.street], onF = f && (f.kind == 'hill' || f.kind == 'stairs') && u > World[f.kind == 'hill' ? 'HILL' : 'STAIR'].a - .3 && u < World[f.kind == 'hill' ? 'HILL' : 'STAIR'].d;
   const onW = f?.kind == 'works' && u > World.WORKS.a - 1.6 && u < World.WORKS.b + .6, B = bike(); R.carry = !!(onF && f.kind == 'stairs') || onW;
   // скорость
-  const Hs = save.hero; let v = 9 * (1 + U.gear * .06) * (1 + Hs.legs * .03) * (B.speed || 1) * (R.hp < 25 ? .78 : R.hp < 50 ? .9 : 1) * (mode == 'ride' ? day.pace() : 1), ease = Math.min(.9, U.susp * .11 + (B.rough || 0));
+  const Hs = save.hero; let v = 9 * (1 + U.gear * .06) * (1 + Hs.legs * .03 + G.speed) * (B.speed || 1) * (R.hp < 25 ? .78 : R.hp < 50 ? .9 : 1) * (mode == 'ride' ? day.pace() : 1), ease = Math.min(.9, U.susp * .11 + (B.rough || 0));
   const cruise = v; if (R.slowT > 0) { R.slowT -= dt; v *= R.slowK; }
   const canBoost = R.boost && !R.brake && R.energy > 0 && !R.spent && !(mode == 'ride' && day.tired); if (R.energy <= 0) R.spent = true; if (!R.boost || R.energy > .35) R.spent = false;
   if (canBoost && !R.boosting) Sound.boost(); R.boosting = canBoost;
-  if (canBoost) { v *= 1.48 + U.motor * .05; R.energy = Math.max(0, R.energy - dt / ((3.2 + U.motor * .8) * (1 + Hs.stam * .2))); } else R.energy = Math.min(1, R.energy + dt / 7 * (B.regen || 1) * (mode == 'ride' ? day.breath() : 1));
+  if (canBoost) { v *= 1.48 + U.motor * .05; R.energy = Math.max(0, R.energy - dt / ((3.2 + U.motor * .8) * (1 + Hs.stam * .2)) * (1 - G.boost)); } else R.energy = Math.min(1, R.energy + dt / 7 * (B.regen || 1) * (mode == 'ride' ? day.breath() : 1));
   if (mode == 'ride' && !R.done) { if (day.ride(dt, R.speed > 1, canBoost, R.carry)) { tip('', '21:00, смена закончилась. Это последний заказ'); Sound.bell(); } if (save.d.sta < 30) tip('sta', 'Стамина кончается: ход медленнее, рывок копится дольше. На базе можно поесть и отдохнуть'); if (save.d.psy < 30) tip('psy', 'Косте тяжело на душе, чаевые меньше. Помогут отдых, полезные дела и вечер после смены'); }
-  if (onF) { if (f.kind == 'stairs') v = 3.3 * (1 + ease * 1.2) * (1 + Hs.power * .15) * (canBoost ? 1.25 : 1); else { const up = u < World.HILL.b, down = u > World.HILL.c, k = up ? .48 : down ? .74 : .85; v *= k + (1 - k) * ease; } }
-  if (onW) v = 3.6 * (1 + ease * .5) * (1 + Hs.power * .15) * (canBoost ? 1.25 : 1);
+  if (onF) { if (f.kind == 'stairs') v = 3.3 * (1 + ease * 1.2) * (1 + Hs.power * .15 + G.stairs) * (canBoost ? 1.25 : 1); else { const up = u < World.HILL.b, down = u > World.HILL.c, k = up ? .48 : down ? .74 : .85; v *= k + (1 - k) * ease; } }
+  if (onW) v = 3.6 * (1 + ease * .5) * (1 + Hs.power * .15 + G.stairs) * (canBoost ? 1.25 : 1);
   const slip = f?.kind == 'puddle' && o.theme == 'winter' && Math.abs(f.u - u) < 2.4; if (R.brake && !slip) v = 0; if (R.stun > 0) { R.stun -= dt; v = 0; } 
-  if (R.fix > 0) { R.fix -= dt; R.inv = Math.max(R.inv, 1.4); v = 0; if (R.fix <= 0) { R.hp = 35; const c = Math.min(60, save.money); if (!R.bot) save.money -= c; if (c) float('Запчасти −' + c + ' ₽'); } }
+  if (R.fix > 0) { if (mode == 'ride') day.spend(dt * 3); R.fix -= dt; R.inv = Math.max(R.inv, 1.4); v = 0; if (R.fix <= 0) { R.hp = 35; const c = Math.min(60, save.money); if (!R.bot) save.money -= c; if (c) float('Запчасти −' + c + ' ₽'); } }
   if (R.done) v = 0;
-  const acc = v < R.speed ? (R.done ? 16 : R.brake ? (13 + U.brake * 5) * (o.rain ? .68 : 1) : 14) : 8.5; R.speed += clamp(v - R.speed, -acc * dt, acc * dt);
+  const acc = v < R.speed ? (R.done ? 16 : R.brake ? (13 + U.brake * 5) * (o.rain && !G.dry ? .68 : 1) : 14) : 8.5; R.speed += clamp(v - R.speed, -acc * dt, acc * dt);
   if (R.speed < .02 && !v) R.speed = 0;
   // движение
   const ox = R.x, os = R.s, oh = R.head;
@@ -304,12 +355,12 @@ function update(dt) {
   if (R.crossed === 0) R.crossed = undefined;
   // люк
   let off = 0;
-  if (f?.kind == 'hole') { const d = f.u - u; if (d < 14 && d > 3) tip('hole', 'Открытый люк. Притормози, и курьер объедет его'); if (d < 4 && d > -2.6 && (R.speed <= 5.4 || R.swerve)) { R.swerve = true; off = 1.5; } else if (d < .9 && d > -.8 && !R.inv && !f.hit) { f.hit = 1; hurt(20 * (B.hole || 1), 'Люк!', .9); } if (d <= -2.6) R.swerve = false; } else R.swerve = false;
+  if (f?.kind == 'hole') { const d = f.u - u; if (d < 14 && d > 3) tip('hole', 'Открытый люк. Притормози, и курьер объедет его'); if (d < 4 && d > -2.6 && (R.speed <= 5.4 || R.swerve)) { R.swerve = true; off = 1.5; } else if (d < .9 && d > -.8 && !R.inv && !f.hit) { f.hit = 1; hurt(20 * (B.hole || 1), 'Люк!', .9); } if (d <= -2.6) { if (R.swerve && !f.hit) dodged('Объехал люк!'); R.swerve = false; } } else R.swerve = false;
   if (f?.kind == 'stairs' && u < 5 && u > 0) tip('stairs', `Лестница. Курьер несёт ${ride()} на себе, это медленно`); if (f?.kind == 'hill' && u < 4) tip('hill', 'Горка замедляет. На развилке можно выбрать ровную улицу');
   if (onW) off = 2.05; if (f?.kind == 'works' && u < 5) tip('works', 'Дорожные работы. Курьер обойдёт их пешком по тротуару');
   if (f?.kind == 'puddle') { const d = f.u - u; if (d < 13 && d > 3) o.theme == 'winter' ? tip('ice', 'Лёд. На нём тормоза не работают') : tip('puddle', 'Лужа сбивает скорость');
     if (Math.abs(d) < 1.2 && !f.hit) { f.hit = 1; if (o.theme != 'winter') { R.speed *= .5 + .5 * ease; Sound.splash(); burst(R.x, .3, -R.s, 14, ['#9fb4bf', '#7f98a5', '#c4d3da'], 6, .6); } else float('Скользко!'); } if (slip) R.wob = Math.sin(R.t * 11) * .25; }
-  if (o.rain && u < 3 && i > 0) tip('rain', 'В дождь тормозной путь длиннее');
+  if (o.rain && !G.dry && u < 3 && i > 0) tip('rain', 'В дождь тормозной путь длиннее');
   R.off += (off - R.off) * Math.min(1, dt * 7);
   // транспорт и пешеходы
   const px = R.x + R.off;
@@ -318,6 +369,7 @@ function update(dt) {
     for (const L of c.lanes) traffic(L, D, dt, px);
   }
   critters(dt, i, u, P, cruise);
+  if (R.near !== undefined && i > R.near) { if (R.nearH == R.hits && !R.inv) dodged('Проскочил!'); R.near = undefined; }
   // подсказки в первых заказах
   if (mode == 'ride' && !R.bot && u > BLOCK - 12 && u < BLOCK - 5) { const c = chunks.get(i); if (c && c.lanes.length) tip('cross', 'Впереди перекрёсток. Держи тормоз, если кто-то едет наперерез'); }
   if (mode == 'ride' && i == o.n - 1) tip('last', 'Последний поворот к заказчику курьер сделает сам');
@@ -360,6 +412,7 @@ function traffic(L, D, dt, px) {
       m.v += clamp(v - m.v, -12 * dt, 3.4 * dt);
     }
     m.x += m.v * m.dir * dt; if (Math.abs(m.x) > L.span) { m.x -= Math.sign(m.x) * W; if (!L.ped) m.v0 = m.v1 * rnd(.8, 1.2); } m.o.position.x = m.x;
+    if (mode == 'ride' && !R.inv && m.v > 1.2) { const dx = Math.abs(m.x - px) - m.hl, ds = D + L.u + m.du - R.s; if (dx < 1.9 && Math.abs(ds) < m.hw + 1.9 || R.brake && dx < 2.6 && ds > 0 && ds < 6.5) { R.near = D / SEG; R.nearH = R.hits; } } // чуть не столкнулись или пропустили
     if (!R.inv && !R.done && Math.abs(m.x - px) < m.hl + .5 && Math.abs(D + L.u + m.du - R.s) < m.hw + 1.05) {
       m.hold = 1.5; m.v = 0; if (L.ped) { m.jump = .5; const was = tipNow(); R.fine += 10; const cut = was - tipNow(); hurt(m.dmg, cut > 0 && !R.bot ? 'Извините! Чаевые −' + cut + ' ₽' : 'Извините!', .7, 1); } else { hurt(m.dmg, 'Бам!', 1.1); Sound.horn(); }
     }
@@ -377,7 +430,7 @@ function bot(i, u, P) {
   const c = chunks.get(i); if (c && u > 13 && u < 21.5) {
     let clash = false; const from = STREETS[R.street], w = R.q ? bezier(from, STREETS[clamp(R.street + R.q, 0, 2)], 22).pts : null, vv = Math.max(R.speed, 6);
     for (const L of c.lanes) for (const m of L.list) for (let k = 0; k <= 16 && !clash; k++) { if (R.q && !L.ped && L.dir == R.q && (from - m.x) * L.dir > m.hl + 1) continue; let x = from, s, t; if (w) { const p = w[Math.min(28, Math.round(k * 1.75))]; x = p[0]; s = p[1]; t = (22 - u + p[2]) / vv; } else { s = 22 + k * .5; t = (s - u) / vv; } if (Math.abs(s - L.u - m.du) < m.hw + 1.15 && Math.abs(m.x + m.v * m.dir * t - x) < m.hl + .8) clash = true; }
-    if (clash && 21.4 - u < R.speed ** 2 / (2 * (13 + save.up.brake * 5) * (R.o.rain ? .68 : 1)) + 1.2) { R.brake = true; }  if (R.speed < 1) { R.wait = (R.wait || 0) + .02; if (R.wait > 2.5) R.giveUp = i; } else R.wait = 0; if (clash) R.boost = false;
+    if (clash && 21.4 - u < R.speed ** 2 / (2 * (13 + save.up.brake * 5) * (R.o.rain && !G.dry ? .68 : 1)) + 1.2) { R.brake = true; }  if (R.speed < 1) { R.wait = (R.wait || 0) + .02; if (R.wait > 2.5) R.giveUp = i; } else R.wait = 0; if (clash) R.boost = false;
   }
 }
 
@@ -385,35 +438,37 @@ function bot(i, u, P) {
 const tipNow = () => { const k = (R.o.limit - R.t) / R.o.limit; return k < 0 ? 0 : Math.max(0, Math.round(R.o.tip * clamp(.2 + .8 * k / .33, .2, 1) * (mode == 'menu' ? 1 : day.tips())) - R.fine); };
 function finish() {
   R.done = true; R.brake = R.boost = false; R.q = 0; hint.visible = false; const o = R.o, left = o.limit - R.t, ok = left >= 0;
-  save.streak = ok ? save.streak + 1 : 0; const mul = 1 + Math.min(5, Math.max(0, save.streak - 1)) * .1; R.tip = Math.round(tipNow() * mul); R.sum = o.pay + R.tip; save.d.m += R.sum; R.m0 = Math.round(save.d.psy); day.done(ok, !R.hits, o.rain); R.r0 = rank(); R.got = [];
+  save.streak = ok ? save.streak + 1 : 0; const mul = 1 + Math.min(5, Math.max(0, save.streak - 1)) * .1; R.tip = Math.round(tipNow() * mul); R.sum = o.pay + R.tip; save.d.m += R.sum; R.m0 = Math.round(save.d.psy); day.done(ok, !R.hits, o.rain && !G.dry); R.r0 = rank(); R.got = [];
   const add = { time: ok, clean: !R.hits, fast: o.kind == 'Срочно', rain: !!o.rain, work: o.n }; for (const t of save.tasks) { t.p = Math.min(t.n, t.p + +add[t.k]); if (t.p >= t.n) { R.got.push(t); R.hp = Math.min(100, R.hp + TASKS[t.k].r); } } save.tasks = save.tasks.filter(t => t.p < t.n);
   save.money += R.sum; save.total += R.sum; save.done++; save.hp = Math.round(R.hp); save.best = Math.max(save.best, R.sum); makeTasks(); store();
-  const S = save.st; S.ok += +ok; S.m += o.n * 45; S.hits += R.hits; S.dodge += R.dodge; S.streak = Math.max(S.streak, save.streak);
+  const S = save.st; S.ok += +ok; S.m += o.n * 45; S.hits += R.hits; S.dodge += R.dodge; S.clean += +!R.hits; R.lv = grow(); S.streak = Math.max(S.streak, save.streak);
   save.last = [...save.last, { v: R.sum, ok }].slice(-14); save.top = [...save.top, { v: R.sum, who: o.who, d: new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }), ok, th: o.theme }].sort((a, b) => b.v - a.v).slice(0, 5); R.rec = save.top[0].v == R.sum && save.done > 1; store(); Cloud.score();
   Sound.win(ok); float(ok ? 'Успел!' : 'Доставлено'); burst(mark.position.x, 2, mark.position.z, ok ? 34 : 10, ['#ffd21f', '#ff4f6d', '#2bb3a8', '#fff', '#a45cff'], 9, 1.3); mark.visible = false;
 }
 function result() {
   mode = 'over'; Sound.rain(false); const o = R.o, left = o.limit - R.t, row = (a, b) => `<dt>${a}</dt><dd>${b}</dd>`;
   $('rh').textContent = left >= 0 ? 'Доставлено вовремя!' : 'Доставлено с опозданием';
-  $('rl').innerHTML = row('За заказ', rub(o.pay)) + row('Чаевые', left >= 0 ? '+' + rub(R.tip) : 'не дали') + R.got.map(t => row(TASKS[t.k].t(t.n).replace(/:.*/, ': готово'), 'ремонт ' + TASKS[t.k].r + '%')).join('') + (rank() > R.r0 ? row('Новое звание', RANKS[rank()][1]) : '') + row(left >= 0 ? 'Запас времени' : 'Опоздание', mmss(left)) + row('Столкновения', R.hits) + row('Стамина и психика', Math.round(save.d.sta) + ' и ' + Math.round(save.d.psy)) + (R.dodge ? row('Увернулся от помех', R.dodge) : '') + (R.rec ? row('Личный рекорд', 'новый!') : '') + row('Состояние ' + ride() + 'а', Math.round(R.hp) + '%') + (save.streak > 1 ? row('Вовремя подряд', save.streak) : '');
-  $('rs').textContent = rub(R.sum); fixRes(); $('nextb').textContent = day.over || save.d.psy <= 0 ? 'Закончить день' : 'На базу'; go('res');
+  $('rl').innerHTML = row('За заказ', rub(o.pay)) + row('Чаевые', left >= 0 ? '+' + rub(R.tip) : 'не дали') + R.got.map(t => row(TASKS[t.k].t(t.n).replace(/:.*/, ': готово'), 'ремонт ' + TASKS[t.k].r + '%')).join('') + (rank() > R.r0 ? row('Новое звание', RANKS[rank()][1]) : '') + row(left >= 0 ? 'Запас времени' : 'Опоздание', mmss(left)) + row('Столкновения', R.hits) + row('Стамина и психика', Math.round(save.d.sta) + ' и ' + Math.round(save.d.psy)) + (R.dodge ? row('Увернулся от помех', R.dodge) : '') + R.lv.map(u => row(u.n + ' растёт', 'уровень ' + save.hero[u.k])).join('') + (R.rec ? row('Личный рекорд', 'новый!') : '') + row('Состояние ' + ride() + 'а', Math.round(R.hp) + '%') + (save.streak > 1 ? row('Вовремя подряд', save.streak) : '');
+  $('rs').textContent = rub(R.sum); fixRes(); nextUI(); go('res');
 }
 
 // ---------- экраны ----------
 const fixN = () => { const need = 100 - Math.round(save.hp); return Math.max(0, Math.min(need, Math.floor(save.money / 2))); };
-function fixRes() { const n = fixN(); $('fixr').hidden = !n || save.hp > 85; $('fixr').textContent = `Починить ${ride()} за ${rub(n * 2)}`; }
-function repair() { const n = fixN(); save.money -= n * 2; save.st.spent += n * 2; save.hp = Math.round(save.hp) + n; store(); Sound.buy(); }
+const fixMin = n => Math.max(5, Math.round(n * .5 / 5) * 5); // ремонт занимает время смены: 50 минут на полностью разбитый транспорт
+function fixRes() { const n = fixN(); $('fixr').hidden = !n || save.hp > 85 || day.over; $('fixr').textContent = `Починить ${ride()}: ${rub(n * 2)}, ${fixMin(n)} мин`; }
+function repair() { const n = fixN(); if (!n) return; day.spend(fixMin(n)); save.money -= n * 2; save.st.spent += n * 2; save.hp = Math.round(save.hp) + n; store(); Sound.buy(); }
+const nextUI = () => { $('nextb').textContent = day.over || save.d.psy <= 0 ? 'Закончить день' : 'На базу'; $('rclk').textContent = day.over ? 'Смена закончилась' : 'Сейчас ' + day.hm(); };
 const SCR = ['title', 'hist', 'rec', 'shop', 'how', 'res', 'pau', 'login', 'base', 'eve', 'rules', 'pick', 'phone']; let chosen = null;
 function go(id) {
   for (const s of SCR) $(s).hidden = s != id; $('hud').hidden = mode != 'ride';
   document.querySelectorAll('.cash').forEach(e => e.textContent = rub(save.money));
   if (['title', 'hist', 'login'].includes(id) && mode != 'menu') attract();
   if (id == 'title') { const m = Account.me, d = save.d; $('who').hidden = !m; if (m) $('who').textContent = m.name + ', выйти'; $('playb').textContent = (d.clock || d.n > 1 ? 'Продолжить день ' : 'Начать день ') + d.n; $('p1').textContent = 'В кошельке ' + rub(save.money); const k = rank(), nx = RANKS[k + 1]; $('p2').textContent = RANKS[k][1]; $('rk').style.transform = `scaleX(${nx ? (save.total - RANKS[k][0]) / (nx[0] - RANKS[k][0]) : 1})`; $('rn').textContent = nx ? `До звания «${nx[1]}» ещё ${rub(nx[0] - save.total)}` : 'Выше звания нет'; }
-  if (id == 'shop') drawShop(); if (id == 'rec') drawRec(); if (id == 'hist') drawHist();
+  if (id == 'shop') { drawShop(); $('shop').firstElementChild.scrollTop = 0; } if (id == 'rec') drawRec(); if (id == 'hist') drawHist();
 }
 const SCN = { // картинки районов на карточках
-  old: '<rect width="120" height="84" fill="#ffd9a0"/><circle cx="96" cy="20" r="11" fill="#fff3cf"/><path d="M0 84V50l18-16 18 16v34zM36 84V42l20-18 20 18v42z" fill="#f7ead2"/><path d="M-3 52l21-19 21 19zM32 44l24-22 24 22z" fill="#d9603b"/><path d="M76 84V56h44v28z" fill="#e9b48c"/><path d="M72 57l26-18 26 18z" fill="#b8472f"/>',
-  sunset: '<rect width="120" height="84" fill="#ff9d76"/><circle cx="60" cy="50" r="22" fill="#ffd98a"/><path d="M0 84V38h26v46zM32 84V22h24v62zM82 84V30h38v54z" fill="#3f8f94"/><path d="M56 84V48h26v36z" fill="#2c6b78"/><path d="M37 30h5v6h-5zM46 30h5v6h-5zM37 42h5v6h-5zM90 38h7v7h-7zM103 38h7v7h-7z" fill="#ffe3b0"/>',
+  old: '<rect width="120" height="84" fill="#a9d6ec"/><circle cx="96" cy="20" r="11" fill="#fff3cf"/><path d="M0 84V50l18-16 18 16v34zM36 84V42l20-18 20 18v42z" fill="#f7ead2"/><path d="M-3 52l21-19 21 19zM32 44l24-22 24 22z" fill="#d9603b"/><path d="M76 84V56h44v28z" fill="#e9b48c"/><path d="M72 57l26-18 26 18z" fill="#b8472f"/>',
+  sunset: '<rect width="120" height="84" fill="#b9dcea"/><circle cx="66" cy="26" r="11" fill="#fff3cf"/><path d="M0 84V38h26v46zM32 84V22h24v62zM82 84V30h38v54z" fill="#3f8f94"/><path d="M56 84V48h26v36z" fill="#2c6b78"/><path d="M37 30h5v6h-5zM46 30h5v6h-5zM37 42h5v6h-5zM90 38h7v7h-7zM103 38h7v7h-7z" fill="#ffe3b0"/>',
   winter: '<rect width="120" height="84" fill="#9cc3e6"/><path d="M0 84V62q30-14 60 0t60 0v22z" fill="#fff"/><path d="M30 72V46l18-14 18 14v26z" fill="#d9705c"/><path d="M26 48l22-18 22 18z" fill="#fff"/><path d="M84 70l12-34 12 34z" fill="#2f6b57"/><path d="M90 52l6-16 6 16z" fill="#fff"/><circle cx="14" cy="16" r="2" fill="#fff"/><circle cx="74" cy="18" r="2" fill="#fff"/><circle cx="106" cy="14" r="2" fill="#fff"/>',
   night: '<rect width="120" height="84" fill="#3c3a78"/><circle cx="94" cy="20" r="10" fill="#fff1c4"/><path d="M0 84V40h24v44zM28 84V26h26v58zM60 84V46h22v38zM86 84V36h34v48z" fill="#6a5fa6"/><path d="M6 48h5v6H6zM34 34h5v6h-5zM43 46h5v6h-5zM66 54h5v6h-5zM92 44h6v7h-6zM104 56h6v7h-6zM34 58h5v6h-5z" fill="#ffd27a"/>'
 };
@@ -443,22 +498,39 @@ function drawHist() {
 }
 let tab = 'hero';
 const bikeSvg = b => b.k == 'old' ? `<svg viewBox="0 0 120 62" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="#24262c" stroke-width="4"><circle cx="28" cy="52" r="6"/><circle cx="94" cy="52" r="6"/></g><path d="M28 48l7-6M42 49h40l8-4" stroke="#7a5636" stroke-width="6"/><path d="M28 46l7-36M34 44l10 5" stroke="${b.c}" stroke-width="5"/><path d="M26 9h19" stroke="#24262c" stroke-width="5"/></svg>` : `<svg viewBox="0 0 120 62" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="#24262c" stroke-width="${b.k == 'mtb' ? 6 : b.k == 'road' ? 2.6 : 4}"><circle cx="25" cy="42" r="16"/><circle cx="94" cy="42" r="16"/></g>${b.k == 'cargo' ? '<path d="M78 14h34l-4 17H82z" fill="#7a5533"/>' : ''}<path d="M25 42l17-24h36L55 42zM42 18l13 24M78 18l16 24" stroke="${b.c == '#e6e6e2' ? '#8f959c' : b.c}" stroke-width="5"/>${b.k == 'e' ? '<path d="M52 25h16" stroke="#24262c" stroke-width="8"/>' : ''}<path d="M35 11h14M76 18l-3-10h${b.k == 'road' ? '12v7' : '11'}" stroke="#24262c" stroke-width="4"/></svg>`;
+const card = (top, d, extra) => `<div class="up">${top}<p>${d}</p>${extra}</div>`, pips = l => `<div class="pips" role="img" aria-label="Уровень ${l} из ${MAXUP}">${'<i class="f"></i>'.repeat(l)}${'<i></i>'.repeat(MAXUP - l)}</div>`, bar = v => `<div class="bar"><i style="transform:scaleX(${clamp(v, 0, 1)})"></i></div>`;
+const dark = (c, k) => '#' + new T.Color(c).multiplyScalar(k).getHexString();
+const CLOTH = { // рисунки вещей; c: цвет
+  head: c => `<path d="M14 44c0-22 14-32 30-32s30 10 32 30z" fill="${c}"/><path d="M12 44h66l6 5H16z" fill="${dark(c, .55)}"/><path d="M34 16l-6 24M46 13l-1 27M58 17l5 23" stroke="${dark(c, .45)}" stroke-width="4" fill="none"/>`,
+  top: c => `<path d="M34 8h22l18 10 8 34-12 3-7-20v25H27V35l-7 20-12-3 8-34z" fill="${c}"/><path d="M45 10v50" stroke="${dark(c, .5)}" stroke-width="2.5"/><path d="M34 8l11 9 11-9" fill="none" stroke="${dark(c, .5)}" stroke-width="4"/><path d="M27 38h36" stroke="#e8e6dc" stroke-width="3.5" opacity=".85"/>`,
+  legs: (c, s) => s ? `<path d="M26 8h38l5 34H50l-5-16-5 16H21z" fill="${c}"/><path d="M26 8h38v6H26z" fill="${dark(c, .55)}"/>` : `<path d="M28 5h34l5 56H50l-5-36-5 36H23z" fill="${c}"/><path d="M28 5h34v6H28z" fill="${dark(c, .55)}"/>`,
+  feet: c => `<path d="M12 20c8 3 14 1 18-3l22 18c12 3 24 3 26 13H12z" fill="${c}"/><path d="M12 47h67v7H14z" fill="#f2efe6"/><path d="M32 22l7-4M39 28l7-4M46 33l7-3" stroke="${dark(c, .5)}" stroke-width="3"/>`
+};
+function figure(w) { // Костя в выбранной одежде
+  const sk = '#d9a57e', leg = x => `<path d="M${x - 13} 128h26l-2 ${w.short ? 34 : 70}h-22z" fill="${w.legs}"/>` + (w.short ? `<path d="M${x - 9} 160h18l-2 38h-14z" fill="${sk}"/>` : ''), shoe = (x, d) => `<path d="M${x - 11} 196h22v8q${d * 9} 0 ${d * 9} 9h-${22 + (d > 0 ? 9 : 0)}${d < 0 ? 'h-9q0-9 9-9' : ''}z" fill="${w.feet}"/>`;
+  return `<svg viewBox="0 0 150 224" aria-hidden="true"><ellipse cx="75" cy="214" rx="50" ry="7" fill="#241d3d" opacity=".16"/><path d="M42 66h66v62H42z" fill="#e0ab12"/>${leg(61)}${leg(89)}${shoe(60, -1)}${shoe(90, 1)}<path d="M50 60q25-10 50 0l16 60-13 4-7-26v40H54V98l-7 26-13-4z" fill="${w.top}"/><path d="M75 58v78" stroke="${dark(w.top, .5)}" stroke-width="2.5"/><path d="M54 104h42" stroke="#e8e6dc" stroke-width="5"/><circle cx="38" cy="127" r="7" fill="${sk}"/><circle cx="112" cy="127" r="7" fill="${sk}"/><path d="M67 44h16v16q-8 7-16 0z" fill="${sk}"/><ellipse cx="75" cy="36" rx="18" ry="20" fill="${sk}"/><path d="M53 34c0-20 10-27 22-27s22 7 22 27z" fill="${w.head}"/><path d="M50 34h50v4H50z" fill="${dark(w.head, .55)}"/><path d="M67 9l-3 22M75 8v23M83 9l3 22" stroke="${dark(w.head, .45)}" stroke-width="3"/><path d="M68 41v2M82 41v2" stroke="#24262c" stroke-width="3" stroke-linecap="round"/><path d="M69 49q6 5 12 0" stroke="#8a4a3a" stroke-width="2.5" fill="none" stroke-linecap="round"/>${w.kit.head == 'h3' ? '<circle cx="75" cy="24" r="5" fill="#fff3c4"/>' : ''}</svg>`;
+}
 function drawShop() {
-  $('ul').hidden = tab == 'bike'; $('bl').hidden = tab != 'bike'; document.querySelectorAll('[data-tab]').forEach(e => e.setAttribute('aria-pressed', e.dataset.tab == tab));
-  $('bl').innerHTML = BIKES.map(b => { const own = save.own.includes(b.k), cur = save.bike == b.k; return `<div class="up">${bikeSvg(b)}<strong>${b.n}</strong><p>${b.d}</p><button class="buy" data-b="${b.k}" ${cur || !own && save.money < b.cost ? 'disabled' : ''}>${cur ? 'Выбран' : own ? 'Выбрать' : rub(b.cost)}</button></div>`; }).join('');
-  const need = 100 - Math.round(save.hp), can = Math.min(need, Math.floor(save.money / 2)), full = need * 2;
+  document.querySelectorAll('[data-tab]').forEach(e => e.setAttribute('aria-pressed', e.dataset.tab == tab)); const U = $('ul'); U.className = tab == 'wear' ? 'wear' : 'grid';
+  if (tab == 'hero') U.innerHTML = '<p class="lead">Способности растут от поездок и ловкости. Купить их нельзя.</p>' + HERO.map(u => { const l = save.hero[u.k], v = GROW[u.by][0](), nx = u.need[l], left = nx - v; return card(`<strong>${ic(u.i)}${u.n}</strong>${pips(l)}`, u.d, nx ? `<div class="grow">${bar(v / nx)}<span>Ещё ${left} ${plural(left, GROW[u.by][1])}</span></div>` : '<div class="grow"><span>Максимум</span></div>'); }).join('');
+  else if (tab == 'up') U.innerHTML = UPS.map(u => { const l = save.up[u.k], c = upCost(u), mx = l >= MAXUP; return card(`<strong>${ic(u.i)}${u.n}</strong>${pips(l)}`, u.d, `<button class="buy" data-u="${u.k}" ${mx || save.money < c ? 'disabled' : ''}>${mx ? 'Максимум' : rub(c)}</button>`); }).join('');
+  else if (tab == 'bike') U.innerHTML = BIKES.map(b => { const own = save.own.includes(b.k), cur = save.bike == b.k; return card(`${bikeSvg(b)}<strong>${b.n}</strong>`, b.d, `<button class="buy" data-b="${b.k}" ${cur || !own && save.money < b.cost ? 'disabled' : ''}>${cur ? 'Выбран' : own ? 'Выбрать' : rub(b.cost)}</button>`); }).join('');
+  else U.innerHTML = `<div class="me">${figure(look())}</div><div>` + WEAR.map(w => `<h3>${w.n}</h3><div class="grid">` + w.list.map(x => { const own = !x.cost || save.wardrobe.includes(x.k), cur = worn(w.k) == x; return card(`<svg viewBox="0 0 90 64" aria-hidden="true">${CLOTH[w.k](x.c, x.short)}</svg><strong>${x.n}</strong>`, x.d, `<button class="buy" data-w="${w.k} ${x.k}" ${cur || !own && save.money < x.cost ? 'disabled' : ''}>${cur ? 'Надето' : own ? 'Надеть' : rub(x.cost)}</button>`); }).join('') + '</div>').join('') + '</div>';
+  const need = 100 - Math.round(save.hp), can = fixN();
   $('ft').textContent = need ? `${Ride()} цел на ${100 - need}%` : Ride() + ' в порядке'; $('fb').style.transform = `scaleX(${save.hp / 100})`; $('fb').style.background = save.hp < 40 ? 'var(--red)' : '';
-  $('fixb').textContent = !need ? 'Ремонт не нужен' : can <= 0 ? 'Нет денег на ремонт' : can < need ? `Подлатать за ${rub(can * 2)}` : `Починить за ${rub(full)}`; $('fixb').disabled = !need || can <= 0;
-  $('ul').innerHTML = (tab == 'hero' ? HERO : UPS).map(u => { const l = grp(u)[u.k], c = upCost(u), mx = l >= MAXUP; return `<div class="up"><strong>${ic(u.i)}${u.n}</strong><div class="pips" role="img" aria-label="Уровень ${l} из ${MAXUP}">${'<i class="f"></i>'.repeat(l)}${'<i></i>'.repeat(MAXUP - l)}</div><p>${u.d}</p><button class="buy" data-u="${u.k}" ${mx || save.money < c ? 'disabled' : ''}>${mx ? 'Максимум' : rub(c)}</button></div>`; }).join('');
+  $('fixb').textContent = !need ? 'Ремонт не нужен' : day.over ? 'Смена закончилась' : can <= 0 ? 'Нет денег на ремонт' : `${can < need ? 'Подлатать' : 'Починить'}: ${rub(can * 2)}, ${fixMin(can)} мин`; $('fixb').disabled = !need || can <= 0 || day.over;
   document.querySelectorAll('.cash').forEach(e => e.textContent = rub(save.money));
 }
-function attract() { if (Story.on) Story.stop(); mode = 'menu'; if (Cloud.back && !Cloud.ready) Cloud.pull(); World.uWet.value = 0; const th = Object.keys(THEMES)[save.done % 4]; newRun({ n: 999, theme: th, rain: th != 'winter' && save.done % 3 == 2, street: 1, pay: 0, tip: 0, limit: 999, seed: 1 + Math.floor(Math.random() * 1e5) }, 1); }
+function attract() { // заставка: камера стоит на месте, а город вокруг живёт
+  if (Story.on) Story.stop(); mode = 'menu'; if (Cloud.back && !Cloud.ready) Cloud.pull(); const th = day.district(save.done);
+  newRun({ n: 999, theme: th, rain: th != 'winter' && save.done % 5 == 4, street: 1, pay: 0, tip: 0, limit: 999, seed: 1 + Math.floor(Math.random() * 1e5) }, 1); camera(0, true);
+}
 function start(o, bot) { if (Story.on) Story.stop(); mode = 'ride'; paused = false; newRun(o, bot); go(''); $('addr').textContent = addr(o); [...$('lanes').children].forEach((e, k) => e.classList.toggle('go', k == o.street)); $('fx').textContent = ''; $('tip').classList.remove('on'); btns(); Sound.bell(); }
 const addr = o => `${NAMES[o.theme][o.street]}, дом ${o.house}`;
 function setPause(p) { if (mode == 'base' && !$('base').hidden) { $('quit').textContent = 'В меню'; $('pau').hidden = !p; return; } if (mode != 'ride' || R.done) return; $('quit').textContent = 'Бросить заказ'; paused = p; R.brake = R.boost = false; document.querySelectorAll('.pad button').forEach(b => (b == $('bB') || b == $('bG')) && b.classList.remove('on')); $('pau').hidden = !p; }
 function soundUI() { Sound.set(save.sound); for (const b of ['snd', 'snd2']) $(b).textContent = save.sound ? 'Звук: да' : 'Звук: нет'; }
 
-const day = Day({ $, rub, mmss, clamp, pick, esc, offer, SCN, addr, store, keep, fit, suit, go, get save() { return save; }, set mode(v) { mode = v; }, tasks: taskList, scene: playStory, put: (...a) => put(...a), fill: (...a) => fill(...a), take(o) { chosen = o; if (save.seen.how) start(o); else $('how').hidden = false; } });
+const day = Day({ $, rub, mmss, clamp, pick, esc, offer, SCN, addr, store, keep, fit, look, gear: () => G, rideName: ride, dress, go, get save() { return save; }, get mode() { return mode; }, set mode(v) { mode = v; }, tasks: taskList, scene: playStory, put: (...a) => put(...a), fill: (...a) => fill(...a), take(o) { chosen = o; if (save.seen.how) start(o); else $('how').hidden = false; } });
 Comic.init($('page'), () => ({ fat: Math.max(0, .9 - fit()) }));
 // ---------- вход ----------
 let fresher = !Account.names().length; // на новом устройстве сразу предлагаем создать аккаунт
@@ -485,11 +557,12 @@ document.addEventListener('click', e => {
     else if (id == 'back') mode == 'base' ? go('base') : go(mode == 'over' ? 'res' : 'title'); else go(id);
   }
   else if (b.id == 'who') { store(); Account.out(); Cloud.back = null; Cloud.ready = false; read(); dress(); loginUI(); go('login'); }
-  else if (b.dataset.u) { const u = [...HERO, ...UPS].find(q => q.k == b.dataset.u), c = upCost(u), G = grp(u); if (G[u.k] < MAXUP && save.money >= c) { save.money -= c; save.st.spent += c; G[u.k]++; store(); dress(); Sound.buy(); drawShop(); } }
-  else if (b.dataset.tab) { tab = b.dataset.tab; drawShop(); }
+  else if (b.dataset.u) { const u = UPS.find(q => q.k == b.dataset.u), c = upCost(u); if (save.up[u.k] < MAXUP && save.money >= c) { save.money -= c; save.st.spent += c; save.up[u.k]++; store(); dress(); Sound.buy(); drawShop(); } }
+  else if (b.dataset.tab) { tab = b.dataset.tab; drawShop(); $('shop').firstElementChild.scrollTop = 0; }
   else if (b.dataset.b) { const q = BIKES.find(x => x.k == b.dataset.b); if (!save.own.includes(q.k)) { if (save.money < q.cost) return; save.money -= q.cost; save.own.push(q.k); } save.bike = q.k; store(); Sound.buy(); drawShop(); dress(); }
-  else if (b.id == 'fixb') { repair(); drawShop(); }
-  else if (b.id == 'fixr') { repair(); $('fixr').hidden = true; }
+  else if (b.dataset.w) { const [k, id] = b.dataset.w.split(' '), x = WEAR.find(w => w.k == k).list.find(q => q.k == id); if (x.cost && !save.wardrobe.includes(id)) { if (save.money < x.cost) return; save.money -= x.cost; save.st.spent += x.cost; save.wardrobe.push(id); } save.wear[k] = id; store(); Sound.buy(); dress(); const at = $('shop').firstElementChild.scrollTop; drawShop(); $('shop').firstElementChild.scrollTop = at; }
+  else if (b.id == 'fixb') { if (mode == 'base') { go('base'); day.fix(fixN(), fixMin(fixN())); } else { repair(); drawShop(); } }
+  else if (b.id == 'fixr') { repair(); fixRes(); nextUI(); }
   else if (b.id == 'nickb') { save.nick = $('nick').value.trim().slice(0, 16); store(); Cloud.score().then(drawRec); }
   else if (b.id == 'ride') { save.seen.how = 1; store(); start(chosen); }
   else if (b.id == 'pause' || b.id == 'bmenu') setPause(true); else if (b.id == 'res1') setPause(false);
@@ -533,18 +606,21 @@ function hud(dt) {
 function camera(dt, snap) {
   const k = snap ? 1 : Math.min(1, dt * 4); R.camX += (R.x * (viewW > 40 ? .3 : .42) - R.camX) * k; const ahead = viewH * (portrait ? .13 : .24), sh = R.shake * .5, tx = R.camX + (Math.random() - .5) * sh, tz = -(R.s + ahead) + (Math.random() - .5) * sh;
   cam.position.set(tx, Math.cos(TILT) * camD, tz + Math.sin(TILT) * camD); cam.lookAt(tx, 0, tz); cam.updateMatrixWorld();
-  const d = THEMES[R.o.theme].dir, q = 1.5, gx = Math.round(tx / q) * q, gz = Math.round((tz - 2) / q) * q; sun.target.position.set(gx, 0, gz); sun.position.set(gx + d[0] * 50, d[1] * 50, gz + d[2] * 50);
+  const d = Lt.dir, q = 1.5, gx = Math.round(tx / q) * q, gz = Math.round((tz - 2) / q) * q; sun.target.position.set(gx, 0, gz); sun.position.set(gx + d[0] * 50, d[1] * 50, gz + d[2] * 50);
 }
 let clock = 0;
 function tick(dt) {
   clock += dt; const n = Math.ceil(dt / .02); for (let k = 0; k < n; k++) update(dt / n);
-  syncChunks(); camera(dt);
+  syncChunks(); if (mode == 'ride') daylight(); camera(dt);
   for (let i = parts.length; i--;) { const p = parts[i]; p.l -= dt; if (p.l <= 0) { scene.remove(p.m); parts.splice(i, 1); continue; } p.v[1] -= 14 * dt; p.m.position.x += p.v[0] * dt; p.m.position.y = Math.max(.12, p.m.position.y + p.v[1] * dt); p.m.position.z += p.v[2] * dt; p.m.rotation.x += dt * 7; p.m.rotation.y += dt * 5; p.m.scale.setScalar(Math.min(1, p.l * 2.5)); }
   mark.userData.pin.position.y = .7 + Math.abs(Math.sin(clock * 3)) * .9; mark.children[0].scale.setScalar(1 + Math.sin(clock * 5) * .07); hintMat.opacity = .72 + Math.sin(clock * 9) * .22;
   if (R.cust) { R.cust.position.y = .1 + Math.abs(Math.sin(clock * (R.done ? 9 : 4))) * (R.done ? .5 : .16); }
   if (snow.visible) { snow.position.set(R.camX, 0, -R.s); const a = snow.geometry.attributes.position, A = a.array; for (let i = 0; i < A.length; i += 3) { A[i + 1] -= dt * (3 + i % 5 * .4); A[i] += Math.sin(clock + i) * dt; A[i + 2] += dt * R.speed * .9; if (A[i + 1] < 0) A[i + 1] = 26; if (A[i + 2] > 40) A[i + 2] -= 80; } a.needsUpdate = true; }
   if (rain.visible) { rain.position.set(R.camX, 0, -R.s); const a = rain.geometry.attributes.position, A = a.array; for (let i = 0; i < A.length; i += 6) { let y = A[i + 1] - dt * 34, z = A[i + 2] + dt * R.speed * .9; if (y < 0) { y += 30; A[i] = Math.random() * 80 - 40; A[i + 3] = A[i] + .12; } if (z > 40) z -= 80; A[i + 1] = y; A[i + 4] = y + 1.9; A[i + 2] = A[i + 5] = z; } a.needsUpdate = true; }
-  for (const b of birds) { const d = b.userData, t = (clock * 5 + d.i * 1.5) % 120; b.position.set(-45 + t + (d.i % 2) * 1.5, 11 + d.i * .4, -R.s - 14 - t * .2 + (d.i - 2) * 2.2); b.rotation.y = .2; const f = Math.sin(clock * 9 + d.i) * .55; d.a.rotation.x = 0; d.a.rotation.z = f; d.b.rotation.z = -f; }
+  for (const b of birds) { const d = b.userData, n = d.i; let vx = 5, vz = -1;
+    if (R.still) { const a = clock * .42 + n * .16, r = viewW * .36 + 2 + n % 3 * 1.3, cz = -(R.s + viewH * .3) + Math.sin(clock * .09) * viewH * .16; b.position.set(R.camX + Math.cos(a) * r, 12 + Math.sin(a * 1.7 + n) * 1.2, cz + Math.sin(a) * viewH * .2 + n % 2 * 1.4); vx = -Math.sin(a) * r; vz = Math.cos(a) * viewH * .2; }
+    else { const t = (clock * 5 + n * 1.5) % 120; b.position.set(-45 + t + n % 2 * 1.5, 11 + n * .4, -R.s - 14 - t * .2 + (n - 2) * 2.2); }
+    b.rotation.y = Math.atan2(-vx, -vz); d.flap(clock * 13 + n * 1.7); }
 }
 let last = 0, nf = 0;
 function draw() { Style.gray(mode == 'ride' || mode == 'base' ? day.gray() : 0); if (nf % LV[lvl][3] == 0) ren.shadowMap.needsUpdate = true; nf++; if (Story.on) Story.render(); else Style.render(ren, scene, cam, 8, viewH); }
@@ -578,7 +654,7 @@ const Tune = {
 addEventListener('resize', () => { Tune.lock = false; Tune.prev = 0; Tune.skip = 20; Tune.t = []; });
 window.__game = { playStory, day, offer, Cloud, rebuild() { dropChunks(); R.warm = 0; syncChunks(); }, start, tick, hud, go, attract, render: () => { ren.shadowMap.needsUpdate = true; Style.render(ren, scene, cam, 8, viewH); }, set level(l) { Tune.set(l); }, get level() { return lvl; }, Tune, get R() { return R; }, chunks, crit: i => chunks.get(i)?.crit[0], get save() { return save; }, get mode() { return mode; }, info: ren.info, turn };
 const unload = () => { $('load').style.opacity = 0; $('load').style.pointerEvents = 'none'; setTimeout(() => $('load')?.remove(), 450); };
-const boot = async () => { Story.init({ ren, sky }); resize(); makeTasks(); attract(); camera(0, true); soundUI(); go('title'); ren.render(scene, cam); const net = Cloud.init(); requestAnimationFrame(t => { last = t; frame(t); });
+const boot = async () => { let room; Story.init({ ren, sky: () => (room ||= sky(World.light(.2))).texture }); resize(); makeTasks(); attract(); camera(0, true); soundUI(); go('title'); ren.render(scene, cam); const net = Cloud.init(); requestAnimationFrame(t => { last = t; frame(t); });
   if (self.claude?.use) await Promise.race([net, new Promise(r => setTimeout(r, 4000))]); // внутри Claude вход уже выполнен
   if (Cloud.claude) { if (Account.me) { Account.out(); read(); await Cloud.pull(); dress(); } go('title'); }
   else if (!Account.me) { loginUI(); go('login'); return unload(); }

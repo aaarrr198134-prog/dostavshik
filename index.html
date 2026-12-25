@@ -107,6 +107,8 @@ h2{margin:0;font-size:clamp(25px,5vw,36px);font-weight:900;letter-spacing:-.02em
 .nums{display:flex;gap:14px;font-size:14px;margin-top:auto}.nums b{display:block;font-size:20px;font-weight:800;line-height:1.15}.nums .t b{color:var(--teal)}
 .up{background:#fff;border-radius:18px;padding:14px;display:grid;gap:8px;align-content:start;box-shadow:0 3px 0 rgba(36,29,61,.2)}
 .up strong{font-weight:800;font-size:18px;display:flex;gap:8px;align-items:center}.up p{margin:0;font-size:14px;line-height:1.35;color:#4b4464;font-weight:400}
+.lead{grid-column:1/-1;margin:0;font-size:15px}.grow{display:grid;gap:5px;align-self:end;font-size:14px;font-weight:700}.grow .bar{height:8px}#rclk{font-weight:600;font-size:15px;color:#4b4464;white-space:nowrap}
+.wear{display:grid;grid-template-columns:190px minmax(0,1fr);gap:16px;align-items:start}.wear .me{position:sticky;top:0;background:#fff;border-radius:18px;padding:12px;box-shadow:0 3px 0 rgba(36,29,61,.2)}.wear .me svg{display:block;width:100%;max-height:300px}.wear h3{margin:14px 0 8px;font-size:17px}.wear>div>h3:first-child{margin-top:0}.wear .grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.wear .up>svg:first-child{height:58px;width:auto;justify-self:start}
 .pips{display:flex;gap:4px}.pips i{flex:1;height:8px;border-radius:4px;background:#e4dac8}.pips i.f{background:var(--teal)}
 .buy{min-height:46px;border-radius:13px;background:var(--sun);font-weight:800;margin-top:auto}.buy:disabled{background:#ebe2d2;color:var(--mute);cursor:default}
 .fix{display:flex;gap:14px;align-items:center;background:#fff;border-radius:18px;padding:14px;margin-bottom:14px;flex-wrap:wrap}.fix>div{flex:1 1 200px}.fix .bar{height:14px;margin-top:6px}.fix .buy{padding:0 18px;flex:1 0 180px;margin:0}
@@ -117,7 +119,7 @@ h2{margin:0;font-size:clamp(25px,5vw,36px);font-weight:900;letter-spacing:-.02em
 .rank{grid-column:1/-1;display:grid;gap:5px;font-size:14px;padding:9px 14px}.rank b{font-size:17px;font-weight:800}
 h3{margin:16px 0 8px;font-size:18px;font-weight:800}#tk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 18px;font-size:15px}#tk>div{display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-content:end}#tk .bar{grid-column:1/-1;flex:none}#tk b{color:var(--teal);white-space:nowrap}
 .ord .pic{gap:6px;flex-wrap:wrap;align-content:flex-end}.ord .pic .wet{background:#2f6fa8}
-.tabs{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:6px;background:#efe5d2;border-radius:15px;padding:5px;margin-bottom:12px}.tabs button{min-height:44px;border-radius:11px;background:none;font-weight:700}.tabs [aria-pressed=true]{background:var(--ink);color:#fff}
+.tabs{display:grid;grid-template-columns:1fr 1fr 1fr 1.25fr;gap:6px;background:#efe5d2;border-radius:15px;padding:5px;margin-bottom:12px}.tabs button{min-height:44px;border-radius:11px;background:none;font-weight:700}.tabs [aria-pressed=true]{background:var(--ink);color:#fff}
 .up>svg:first-child:not(.i){width:100%;max-height:78px}
 /* комикс */
 #film{position:fixed;inset:0;z-index:5;background:#fffaf0}#film-next{position:absolute;inset:0;width:100%;background:none;z-index:2}#film-next:focus-visible{outline-offset:-6px;box-shadow:none}
@@ -148,6 +150,8 @@ h3{margin:16px 0 8px;font-size:18px;font-weight:800}#tk{display:grid;grid-templa
  .ord{flex-direction:row}.ord .pic{width:92px;height:auto;flex:none;padding:8px}.ord .pic span{font-size:13px;padding:3px 7px}.ord .in{padding:10px 12px;gap:4px}
  #rt{grid-template-columns:repeat(2,minmax(0,1fr))}.cols{grid-template-columns:minmax(0,1fr)}#tk{grid-template-columns:minmax(0,1fr)}#shop .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.up{padding:10px}.up strong{font-size:15px;gap:5px;letter-spacing:-.01em}.up strong svg{width:1.2em;height:1.2em}
 }
+@media(max-width:700px){.wear{grid-template-columns:minmax(0,1fr);gap:10px}.wear .me{position:static;padding:8px}.wear .me svg{height:168px;width:auto;margin:auto}.tabs button{padding:0 2px;font-size:15px;letter-spacing:-.02em}}
+@media(max-height:500px){.wear{grid-template-columns:130px minmax(0,1fr)}}
 @media(max-height:720px) and (max-width:700px){#el small:not(.ef){display:none}#el button{min-height:56px}}
 @media(max-height:500px){#title h1{margin:0;font-size:56px}#title .sub,.rank{display:none!important}.acts{width:min(720px,100%);grid-template-columns:1.4fr 1fr 1fr 1fr}.acts .y{grid-column:auto;min-height:56px;font-size:18px}#tip{top:calc(70px + var(--t))}#hv{top:calc(76px + var(--t));left:calc(300px + var(--l))}#base{gap:4px}#btop{grid-template-columns:210px 1fr auto auto}.vits{grid-column:2;grid-row:1;align-self:stretch;align-content:center}#bbot{width:100%;grid-template-columns:1fr 1.7fr}#bline{grid-column:1/-1;font-size:15px;padding:5px 14px}#call,#bacts .big{min-height:56px}#call{font-size:19px} #phone .ph{width:min(660px,100%);grid-template-rows:auto 1fr auto;border-width:7px;border-radius:30px}.pst{display:none}#pc{padding-top:0}.phd{padding:7px 10px 5px 18px;font-size:19px}.x{height:40px}.ptabs button{min-height:42px}.ppic{height:auto;padding:0;overflow:visible;justify-self:end;margin-top:-26px}#pc h3{margin-top:-4px}.pleft{display:none}.ppic svg{display:none}#pc{gap:6px;padding-bottom:9px}#pc .pb{min-height:0}#pc h3{font-size:20px}#pc dl{grid-template-columns:auto 1fr auto 1fr;gap:4px 14px}.pact .buy{min-height:44px;margin:0}.none{padding:20px}#phone #tk{grid-template-columns:1fr 1fr 1fr} #pick .sheet,#eve .sheet,#rules .sheet{width:min(760px,100%)!important;padding:12px 18px}.lst{grid-template-columns:1fr 1fr}.lst button{min-height:52px;padding:6px 12px}#pick .head,#eve .head{margin-bottom:8px}#es{margin-bottom:8px}#eve h3{margin:4px 0 6px}#ep{display:none}#rules .how{gap:4px;font-size:15px;margin-bottom:10px}#rules .big{min-height:46px} #login .sheet{padding:12px 20px}#login h1{display:none}#lform{gap:6px}#lform input{min-height:42px}#lform .big{min-height:46px}#login .head{margin:0}
  .pad button{width:76px;height:70px}}
@@ -215,19 +219,19 @@ h3{margin:16px 0 8px;font-size:18px;font-weight:800}#tk{display:grid;grid-templa
 <section id="eve" class="scr" hidden><div class="sheet" style="width:min(560px,100%)"><div class="head"><h2 id="eh"></h2><span class="cash"></span></div><p id="ep"></p><div id="es"></div><h3>Чем займёмся вечером?</h3><div class="lst" id="el"></div></div></section>
 
 <section id="shop" class="scr" hidden><div class="sheet"><div class="head"><h2>Мастерская</h2><span class="cash"></span><button class="x" data-go="back" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-  <div class="fix"><div><b id="ft"></b><div class="bar"><i id="fb"></i></div></div><button class="buy" id="fixb"></button></div><div class="tabs"><button data-tab="hero">Курьер</button><button data-tab="up">Детали</button><button data-tab="bike">Транспорт</button></div><div class="grid" id="ul"></div><div class="grid" id="bl"></div>
+  <div class="fix"><div><b id="ft"></b><div class="bar"><i id="fb"></i></div></div><button class="buy" id="fixb"></button></div><div class="tabs"><button data-tab="hero">Курьер</button><button data-tab="wear">Одежда</button><button data-tab="up">Детали</button><button data-tab="bike">Транспорт</button></div><div class="grid" id="ul"></div>
   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px"><button class="link" id="wipe">Начать игру с нуля</button><button class="big y" data-go="base">На базу</button></div></div></section>
 
 <section id="how" class="scr" hidden><div class="sheet" style="width:min(520px,100%)"><div class="head"><h2>Как ехать</h2></div>
   <ul class="how"><li><b>Курьер крутит педали сам.</b> Твоя задача выбирать улицу и темп.</li><li><b>Влево и Вправо:</b> нажми заранее, поворот будет на ближайшем перекрёстке. Можно провести пальцем по экрану.</li><li><b>Тормоз:</b> держи, чтобы пропустить машину или пешехода. На малом ходу курьер сам объедет люк.</li><li><b>Быстрее:</b> рывок, пока есть силы.</li><li><b>На компьютере:</b> стрелки или WASD, пауза на Esc.</li></ul><button class="big y" id="ride" style="width:100%">Поехали</button></div></section>
 
-<section id="res" class="scr" hidden><div class="sheet bill"><div class="head"><h2 id="rh"></h2></div><dl id="rl"></dl><div class="sum"><span>Заработано</span><b id="rs"></b></div><div class="stack"><button class="buy" id="fixr" hidden></button><button class="big y" data-go="base" id="nextb">На базу</button><div class="two"><button class="big" data-go="shop">Мастерская</button><button class="big" data-go="title">В меню</button></div></div></div></section>
+<section id="res" class="scr" hidden><div class="sheet bill"><div class="head"><h2 id="rh"></h2><span id="rclk"></span></div><dl id="rl"></dl><div class="sum"><span>Заработано</span><b id="rs"></b></div><div class="stack"><button class="buy" id="fixr" hidden></button><button class="big y" data-go="base" id="nextb">На базу</button><div class="two"><button class="big" data-go="shop">Мастерская</button><button class="big" data-go="title">В меню</button></div></div></div></section>
 
 <section id="pau" class="scr" hidden><div class="sheet bill stack"><h2>Пауза</h2><button class="big y" id="res1">Продолжить</button><div class="two"><button class="big" id="snd2">Звук: да</button><button class="big" id="quit">Бросить заказ</button></div></div></section>
 
 <div id="load"><div><p>Доставщик</p><button id="begin" class="big" hidden>Начать</button></div></div>
 <script src="three.min.js?v=bcc356a2"></script>
-<script src="world.js?v=f2f65b05"></script>
+<script src="world.js?v=933a197f"></script>
 <script src="sound.js?v=0f5df14c"></script>
 <script src="style.js?v=fb7aa90a"></script>
 <script src="story.js?v=0b1c6b0a"></script>
@@ -235,7 +239,7 @@ h3{margin:16px 0 8px;font-size:18px;font-weight:800}#tk{display:grid;grid-templa
 <script src="places.js?v=e2a087ba"></script>
 <script src="config.js?v=2211dcef"></script>
 <script src="account.js?v=97619364"></script>
-<script src="day.js?v=4cae6205"></script>
-<script src="game.js?v=91ea7ea2"></script>
+<script src="day.js?v=e08cafbb"></script>
+<script src="game.js?v=f87a59a2"></script>
 </body>
 </html>
