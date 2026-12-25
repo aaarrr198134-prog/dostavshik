@@ -5,8 +5,8 @@ const Day = g => {
   const hm = (c = D().clock) => { const m = 540 + Math.floor(Math.min(LEN, c) * 1.2 / 5) * 5; return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); };
   // sta: стамина, psy: психологическое здоровье, min: сколько минут смены занимает, t: сколько секунд это видно на экране
   const FOOD = [
-    { k: 'coffee', n: 'Кофе', c: 40, sta: 14, min: 10, t: 3 }, { k: 'choco', n: 'Шоколадка', c: 50, sta: 6, psy: 9, min: 5, t: 2.5 },
-    { k: 'sand', n: 'Бутерброд', c: 90, sta: 32, psy: 2, min: 20, t: 5 }, { k: 'lunch', n: 'Горячий обед', c: 180, sta: 60, psy: 9, min: 40, t: 8 }
+    { k: 'coffee', n: 'Кофе', c: 40, sta: 12, min: 10, t: 3 }, { k: 'choco', n: 'Шоколадка', c: 50, sta: 6, psy: 9, min: 5, t: 2.5 },
+    { k: 'sand', n: 'Бутерброд', c: 90, sta: 30, psy: 2, min: 20, t: 5 }, { k: 'lunch', n: 'Горячий обед', c: 180, sta: 55, psy: 9, min: 40, t: 8 }
   ];
   const DEEDS = [
     { k: 'box', n: 'Разобрать коробки', d: 'Диспетчер подкинет немного денег', psy: 8, sta: -4, m: 40, min: 25, t: 11 }, { k: 'sweep', n: 'Подмести базу', d: 'Чисто вокруг, легче на душе', psy: 9, sta: -2, min: 20, t: 10 },
@@ -20,7 +20,7 @@ const Day = g => {
   const add = (k, v) => { const d = D(), top = k == 'sta' ? Math.max(MAX(), d.sta) : 100; d[k] = clamp(d[k] + v, 0, top); };
   const eff = o => [o.sta && `стамина ${o.sta > 0 ? '+' : '−'}${Math.abs(o.sta)}`, o.psy && `психика +${o.psy}`, o.m && `+${o.m} ₽`].filter(Boolean).join(', ');
   const over = () => D().clock >= LEN, say = (t, s = 4) => { note = t; noteT = s; };
-  const held = () => ['shop', 'pau', 'rules', 'eve', 'how', 'pick'].some(id => !$(id).hidden);
+  const held = () => ['shop', 'goal', 'pau', 'rules', 'eve', 'how', 'pick'].some(id => !$(id).hidden);
 
   const met = () => g.save.story.includes('new'); // с Аней знакомимся в сюжете
 
@@ -37,8 +37,8 @@ const Day = g => {
   function tick(dt) {
     if (held()) return; const d = D(), real = dt; if (act?.min) dt *= Math.max(1, act.min / 1.2 / act.t); // за едой, делами и ремонтом часы бегут быстрее
     d.clock = Math.min(LEN, d.clock + dt); for (const k in cool) cool[k] -= dt; if (noteT > 0) noteT -= real;
-    if (!act) add('sta', .25 * dt); else if (act.k == 'rest') { add('sta', 2.2 * dt); add('psy', .22 * dt); if (d.sta >= MAX() && d.psy >= 100) stopAct(); }
-    else { const q = Math.min(1 - act.p, real / act.t); give(q); act.p += q; if (act.p >= .999) { const a = act; act = null; if (a.m) { g.save.money += a.m; d.m += a.m; } if (a.fix) { say(`Готово: ${g.rideName()} цел на ${Math.round(g.save.hp)}%`); Sound.buy(); } else if (!a.food) { cool[a.k] = 75; say(`${a.n}: готово. ${cap(eff(a))}`); } else say(`Вкусно! ${cap(eff(a))}`); Sound.coin(2); g.store(); } }
+    if (!act) add('sta', .08 * dt); else if (act.k == 'rest') { add('sta', 1.5 * dt); add('psy', .12 * dt); if (d.sta >= MAX() && d.psy >= 100) stopAct(); }
+    else { const q = Math.min(1 - act.p, real / act.t); give(q); act.p += q; if (act.p >= .999) { const a = act; act = null; if (a.m) { g.save.money += a.m; d.m += a.m; } if (a.fix) { say(`Готово: ${g.rideName()} цел на ${Math.round(g.save.hp)}%`); Sound.buy(); } else if (!a.food) { cool[a.k] = 110; say(`${a.n}: готово. ${cap(eff(a))}`); } else say(`Вкусно! ${cap(eff(a))}`); Sound.coin(2); g.store(); } }
     if (d.clock >= LEN) { if (!endT) { inbox = []; view = null; $('phone').hidden = true; say('21:00. Смена закончилась', 9); Sound.bell(); } if ((endT += real) > 2) evening(); }
     else { for (const m of [...inbox]) if ((m.t -= dt) <= 0) { inbox.splice(inbox.indexOf(m), 1); if (view == m) view = null; say(`Заказ «${m.o.who}» забрал другой курьер`); draw(); } if (inbox.length < 3 && (wait -= dt) <= 0) arrive(); }
     ui();
@@ -52,7 +52,7 @@ const Day = g => {
   const theme = () => snowy() ? 'winter' : pick(D().clock / LEN > .8 ? ['night', 'night', 'old', 'sunset'] : ['old', 'sunset']); // район заказа; свет зависит от часов, а не от района
   const district = n => snowy() ? 'winter' : D().clock / LEN > .84 || D().eve ? 'night' : n % 2 ? 'sunset' : 'old';
   const dusk = () => { const c = D().clock / LEN, k = Math.max(0, Math.min(1, (c - .6) / .2)), n = Math.max(0, Math.min(1, (c - .78) / .1)); return `<rect width="120" height="84" fill="#ff8a4a" opacity="${(.32 * k * (1 - n)).toFixed(2)}"/><rect width="120" height="84" fill="#141a4a" opacity="${(.58 * n).toFixed(2)}"/>`; }; // на картинке заказа тоже видно время
-  const status = () => noteT > 0 ? note : act ? act.k == 'rest' ? 'Костя отдыхает на диване' : act.food ? `${act.n}: Костя ест` : act.n : inbox.length ? 'Пришёл заказ. Открой телефон' : D().sta < 30 ? 'Сил мало. Поешь или отдохни' : D().psy < 30 ? 'На душе тяжело. Помогут отдых и полезные дела' : 'Ждём новый заказ';
+  const status = () => noteT > 0 ? note : act ? act.k == 'rest' ? 'Костя отдыхает на диване' : act.food ? `${act.n}: Костя ест` : act.n : g.ready() ? 'Копилка полная! Аня ждёт поездку на море' : inbox.length ? 'Пришёл заказ. Открой телефон' : D().sta < 30 ? 'Сил мало. Поешь или отдохни' : D().psy < 30 ? 'На душе тяжело. Помогут отдых и полезные дела' : 'Ждём новый заказ';
   function ui(force) {
     const d = D(), s = Math.floor(d.clock); g.put('bd', 'День ' + d.n); g.put('bt', hm()); g.fill('bp', d.clock / LEN); g.put('bm', rub(g.save.money)); g.put('bs', status()); bars('b'); const work = act && act.k != 'rest'; $('ba').parentNode.hidden = !work; if (work) g.fill('ba', act.p); const n = String(inbox.length || ''); g.put('bn', n); $('bn').hidden = !n; $('brest').classList.toggle('on', act?.k == 'rest');
     if (s != sec || force) { sec = s; if (!$('phone').hidden) { $('pt').textContent = hm(); if (force) draw(); else for (const m of inbox) { const e = document.querySelector(`[data-left="${m.id}"]`); if (e) e.textContent = mmss(m.t); } } }
@@ -67,7 +67,7 @@ const Day = g => {
       h = `<button class="link pb" data-pv="0">Все заказы</button><div class="ppic"><svg viewBox="0 0 120 84" preserveAspectRatio="xMidYMid slice">${g.SCN[o.theme]}${dusk()}</svg><span>${o.kind}</span>${o.rain ? '<span class="wet">Дождь</span>' : ''}</div><h3>${o.who}</h3><p>Везём: ${o.what}.</p><dl><dt>Куда</dt><dd>${g.addr(o)}</dd><dt>Район</dt><dd>${T0[o.theme].name}</dd><dt>Ехать</dt><dd>${o.n * 45} м</dd><dt>Довезти за</dt><dd>${mmss(o.limit)}</dd><dt>Оплата</dt><dd>${rub(o.pay)}</dd><dt>Чаевые</dt><dd class="t">до ${rub(o.tip)}</dd></dl>${weak ? '<p class="warnp">Нет сил ехать. Поешь или отдохни на диване.</p>' : ''}<div class="pact"><button class="buy" data-pno="${view.id}">Отказаться</button><button class="buy y" data-pyes="${view.id}" ${weak ? 'disabled' : ''}>Принять</button></div><p class="pleft">Ответить за <b data-left="${view.id}">${mmss(view.t)}</b></p>`; }
     else if (tab == 'in') h = inbox.length ? inbox.map(m => `<button class="msg" data-pv="${m.id}"><span class="dot ${m.seen ? '' : 'new'}"></span><span><b>Новый заказ: ${m.o.who}</b><small>${m.o.kind}, ${m.o.n * 45} м${m.o.rain ? ', дождь' : ''}</small></span><span class="pr"><b>${rub(m.o.pay)}</b><small data-left="${m.id}">${mmss(m.t)}</small></span></button>`).join('') : `<div class="none">${svg('M4 13h4l2 3h4l2-3h4M4 13l3-8h10l3 8v6H4z')}<p>Пока тихо. Новый заказ придёт с минуты на минуту.</p></div>`;
     else if (tab == 'task') h = '<p>За выполненное задание починят транспорт бесплатно.</p>' + g.tasks();
-    else h = `<div class="vit"><span>Стамина</span><b>${Math.round(d.sta)} из ${MAX()}</b><div class="bar"><i style="transform:scaleX(${Math.min(1, d.sta / MAX())})"></i></div><p>Тратится в дороге, на рывках быстрее. Мало стамины: Костя едет медленнее, рывок копится дольше.</p></div><div class="vit"><span>Психологическое здоровье</span><b>${Math.round(d.psy)} из 100</b><div class="bar psy"><i style="transform:scaleX(${d.psy / 100})"></i></div><p>Падает от столкновений, опозданий и усталости. Ниже 30 чаевые меньше на четверть, а на нуле Костя уходит домой.</p></div><dl><dt>Заказов сегодня</dt><dd>${d.o}</dd><dt>Вовремя</dt><dd>${d.ok}</dd><dt>Заработано сегодня</dt><dd>${rub(d.m)}</dd></dl>`;
+    else h = `<div class="vit"><span>Стамина</span><b>${Math.round(d.sta)} из ${MAX()}</b><div class="bar"><i style="transform:scaleX(${Math.min(1, d.sta / MAX())})"></i></div><p>Тратится в дороге, на рывках быстрее. Мало стамины: Костя едет медленнее, рывок копится дольше, а на душе тяжелее.</p></div><div class="vit"><span>Психологическое здоровье</span><b>${Math.round(d.psy)} из 100</b><div class="bar psy"><i style="transform:scaleX(${d.psy / 100})"></i></div><p>Падает от столкновений, опозданий и усталости. Ниже 30 чаевые меньше на треть, а на нуле Костя уходит домой.</p></div><dl><dt>Заказов сегодня</dt><dd>${d.o}</dd><dt>Вовремя</dt><dd>${d.ok}</dd><dt>Заработано сегодня</dt><dd>${rub(d.m)}</dd></dl>`;
     $('pc').innerHTML = h; $('pc').scrollTop = 0;
   }
   function menu(kind) { // еда или полезные дела
@@ -84,7 +84,7 @@ const Day = g => {
   }
   function rest(k) {
     const e = EVE.find(x => x.k == k), d = D(), s = g.save; if (!e || !d.eve || s.money < e.c) return; s.money -= e.c; s.st.spent += e.c; Sound.buy();
-    d.form = Math.min(30, d.form + (e.form || 0)); d.psy = clamp(d.psy + e.psy + 10, 0, 100); d.n++; d.clock = d.o = d.m = d.ok = d.eve = d.burn = 0; d.sta = MAX() + (e.next || 0); cool = {}; g.store(); g.scene(k, () => enter(true));
+    d.form = Math.min(30, d.form + (e.form || 0)); d.psy = clamp(d.psy + e.psy + 5, 0, 100); const slept = Math.round(MAX() - 30 + Math.min(30, d.sta * .5)); d.n++; d.clock = d.o = d.m = d.ok = d.eve = d.burn = 0; d.sta = slept + (e.next || 0); cool = {}; g.store(); g.scene(k, () => enter(true));
   }
 
   // ---------- влияние на поездку ----------
@@ -93,12 +93,13 @@ const Day = g => {
     get left() { return LEN - D().clock; },
     spend(min) { const d = D(); d.clock = Math.min(LEN, d.clock + min / 1.2); if (g.mode == 'base') ui(true); }, // время уходит сразу
     fix(n, min) { if (n > 0) begin({ n: `Костя чинит ${g.rideName()}`, fix: n, did: 0, min, t: 4 + min / 12 }, 'fix'); },
-    pace: () => D().sta < 30 ? .88 + .12 * D().sta / 30 : 1, breath: () => D().sta < 30 ? .35 + .65 * D().sta / 30 : 1, daze: () => D().psy < 30 ? 1.3 : 1, tips: () => D().psy < 30 ? .75 : 1, gray: () => D().psy < 30 ? .65 * (1 - D().psy / 30) : 0, get tired() { return D().sta <= 0; },
+    pace: () => D().sta < 30 ? .74 + .26 * D().sta / 30 : 1, breath: () => D().sta < 30 ? .25 + .75 * D().sta / 30 : 1, daze: () => D().psy < 30 ? 1.5 : 1, tips: () => D().psy < 30 ? .65 : 1, gray: () => D().psy < 30 ? .65 * (1 - D().psy / 30) : 0, get tired() { return D().sta <= 0; },
+    tire(v) { if (g.mode == 'ride') add('sta', -v); }, // падение отнимает силы
     mind(v) { const was = D().psy; add('psy', v); return was > 0 && D().psy <= 0; },
     ride(dt, fast, boost, carry) { // время и силы в дороге; true, когда смена только что закончилась
-      const d = D(), was = d.clock; d.clock = Math.min(LEN, d.clock + dt); if (fast) { const b = g.save.bike; add('sta', -dt * (.2 + (boost ? 1.0 : 0) + (carry ? .7 : 0)) * (b == 'old' ? 1.15 : b == 'e' ? .6 : 1) * (1 - g.save.hero.stam * .1) * (1 - g.gear().sta) * (snowy() || d.clock > LEN * .75 ? 1 - g.gear().warm : 1)); } return was < LEN && d.clock >= LEN;
+      const d = D(), was = d.clock; d.clock = Math.min(LEN, d.clock + dt); if (fast) { const b = g.save.bike; add('sta', -dt * (.28 + (boost ? 1.5 : 0) + (carry ? 1.1 : 0)) * (b == 'old' ? 1.15 : b == 'e' ? .6 : 1) * (1 - g.save.hero.stam * .1) * (1 - g.gear().sta) * (snowy() || d.clock > LEN * .75 ? 1 - g.gear().warm : 1)); } if (fast && d.sta < 15) add('psy', -.12 * dt); return was < LEN && d.clock >= LEN;
     },
-    done(ok, clean, rain) { const d = D(); d.o++; d.ok += +ok; add('psy', (ok ? 4 : -4) + (clean ? 3 : 0) - 2 - (rain ? 1 : 0)); },
+    done(ok, clean, rain) { const d = D(); d.o++; d.ok += +ok; add('psy', (ok ? 3 : -7) + (clean ? 2 : 0) - 4 - (rain ? 2 : 0)); },
     click(b) { // нажатия на базе; true, если кнопка наша
       const s = b.dataset; if (b.id == 'call') phone(true); else if (b.id == 'px') phone(false); else if (s.pt) { tab = s.pt; view = null; draw(); }
       else if (s.pv) { view = inbox.find(m => m.id == s.pv) || null; if (view) view.seen = 1; draw(); } else if (s.pno) { inbox = inbox.filter(m => m.id != s.pno); view = null; draw(); }
