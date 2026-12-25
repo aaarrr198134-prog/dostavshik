@@ -552,10 +552,10 @@ const SCR = ['title', 'hist', 'rec', 'shop', 'how', 'res', 'pau', 'login', 'base
 function go(id) {
   if (id == 'goal' && $('goal').hidden) { from = SCR.find(s => s != 'goal' && !$(s).hidden) || (mode == 'base' ? 'base' : 'title'); goal.reset(); } // копилка открывается с базы, из меню, после заказа и вечером
   for (const s of SCR) $(s).hidden = s != id; $('hud').hidden = mode != 'ride';
-  document.querySelectorAll('.cash').forEach(e => e.textContent = rub(save.money));
+  document.querySelectorAll('.cash').forEach(e => e.textContent = rub(save.money)); document.querySelectorAll('[data-nick]').forEach(e => e.textContent = e.title = nick());
   if (['title', 'hist', 'login'].includes(id) && mode != 'menu') attract();
   if (id == 'title') { const m = Account.me, d = save.d; $('who').hidden = !m; if (m) $('who').textContent = m.name + ', выйти'; $('playb').textContent = (d.clock || d.n > 1 ? 'Продолжить день ' : 'Начать день ') + d.n; $('p1').textContent = 'В кошельке ' + rub(save.money); const k = rank(), nx = RANKS[k + 1]; $('p2').textContent = RANKS[k][1]; $('rk').style.transform = `scaleX(${nx ? (save.total - RANKS[k][0]) / (nx[0] - RANKS[k][0]) : 1})`; $('rn').textContent = nx ? `До звания «${nx[1]}» ещё ${rub(nx[0] - save.total)}` : 'Выше звания нет'; }
-  if (id == 'shop') { drawShop(); $('shop').firstElementChild.scrollTop = 0; } if (id == 'goal') { goal.draw(); $('goal').firstElementChild.scrollTop = 0; } else goal.ui(); document.querySelectorAll('.big[data-go=shop],[data-tab=wear]').forEach(e => e.classList.toggle('dot1', shabby())); if (id == 'rec') drawRec(); if (id == 'hist') drawHist();
+  if (id == 'shop') { delete $('wipe').dataset.sure; $('wipe').textContent = 'Начать с нуля'; drawShop(); $('shop').firstElementChild.scrollTop = 0; } if (id == 'goal') { goal.draw(); $('goal').firstElementChild.scrollTop = 0; } else goal.ui(); document.querySelectorAll('.big[data-go=shop],[data-tab=wear]').forEach(e => e.classList.toggle('dot1', shabby())); if (id == 'rec') drawRec(); if (id == 'hist') drawHist();
 }
 const SCN = { // картинки районов на карточках
   old: '<rect width="120" height="84" fill="#a9d6ec"/><circle cx="96" cy="20" r="11" fill="#fff3cf"/><path d="M0 84V50l18-16 18 16v34zM36 84V42l20-18 20 18v42z" fill="#f7ead2"/><path d="M-3 52l21-19 21 19zM32 44l24-22 24 22z" fill="#d9603b"/><path d="M76 84V56h44v28z" fill="#e9b48c"/><path d="M72 57l26-18 26 18z" fill="#b8472f"/>',
@@ -627,7 +627,7 @@ function setPause(p) { if (mode == 'base' && !$('base').hidden) { $('quit').text
 function soundUI() { Sound.set(save.sound); for (const b of ['snd', 'snd2']) $(b).textContent = save.sound ? 'Звук: да' : 'Звук: нет'; }
 
 const day = Day({ $, rub, mmss, clamp, pick, esc, offer, SCN, addr, store, keep, fit, look, gear: () => G, rideName: ride, dress, go, get save() { return save; }, get mode() { return mode; }, set mode(v) { mode = v; }, tasks: taskList, scene: playStory, ready: () => goal.full && !save.goal.day, nick, put: (...a) => put(...a), fill: (...a) => fill(...a), take(o) { chosen = o; if (save.seen.how) start(o); else $('how').hidden = false; } });
-const goal = Goal({ cheer: v => day.mind(v), nick, $, rub, clamp, store, get save() { return save; }, fill: (...a) => fill(...a), sea() { const m = mode, f = from; playStory('sea', () => { if (f == 'base' || f == 'eve') day.enter(); else if (m == 'over') mode = 'over'; else go('title'); go('goal'); from = f; }); } });
+const goal = Goal({ cheer: v => day.mind(v), nick, $, rub, clamp, store, get save() { return save; }, fill: (...a) => fill(...a), sea() { const m = mode, f = from; playStory('sea', () => { if (m == 'base') day.enter(); else if (m == 'over') mode = 'over'; else go('title'); go('goal'); from = f; }); } });
 Comic.init($('page'), () => ({ fat: Math.max(0, .9 - fit()) }), nick);
 // ---------- вход ----------
 let fresher = !Account.names().length; // на новом устройстве сразу предлагаем создать аккаунт
@@ -650,7 +650,7 @@ document.addEventListener('click', e => {
   if (b.id == 'film-next') return Comic.next(); if (b.id == 'film-skip') return Comic.stop();
   if (b.dataset.ch) playStory(b.dataset.ch, () => go('hist'));
   else if (b.dataset.go) {
-    const id = b.dataset.go; if (id == 'base' && mode == 'base') go('base'); else if (id == 'base') { const c = newChapter(); c ? playStory(c.id, () => { day.enter(); if (c.id == 'sea') go('goal'); }) : day.enter(); } // новая глава сюжета ждёт по дороге на базу
+    const id = b.dataset.go; if (id == 'title' && mode == 'base') store(); if (id == 'base' && mode == 'base') go('base'); else if (id == 'base') { const c = newChapter(); c ? playStory(c.id, () => { day.enter(); if (c.id == 'sea') go('goal'); }) : day.enter(); } // новая глава сюжета ждёт по дороге на базу
     else if (id == 'back' && !$('goal').hidden) go(from); else if (id == 'back') mode == 'base' ? go('base') : go(mode == 'over' ? 'res' : 'title'); else go(id);
   }
   else if (b.id == 'who') { store(); Account.out(); Cloud.back = null; Cloud.ready = false; read(); dress(); loginUI(); go('login'); }
@@ -666,7 +666,7 @@ document.addEventListener('click', e => {
   else if (b.id == 'pause' || b.id == 'bmenu') setPause(true); else if (b.id == 'res1') setPause(false);
   else if (b.id == 'quit') { if (mode == 'base') { store(); return go('title'); } save.hp = Math.round(R.hp); save.streak = 0; day.mind(-10); store(); paused = false; Sound.rain(false); mode = 'over'; day.enter(); }
   else if (b.id == 'snd' || b.id == 'snd2') { save.sound = !save.sound; store(); soundUI(); }
-  else if (b.id == 'wipe') { if (b.dataset.sure) { const s = save.sound; const gen = (save.gen || 0) + 1; save = fresh(); save.sound = s; save.gen = gen; save.film = 1; if (mode == 'base') go('title'); makeTasks(); store(); dress(); drawShop(); b.textContent = 'Прогресс сброшен'; delete b.dataset.sure; } else { b.dataset.sure = 1; b.textContent = 'Точно стереть всё? Нажми ещё раз'; setTimeout(() => { if (b.dataset.sure) { delete b.dataset.sure; b.textContent = 'Начать игру с нуля'; } }, 3500); } }
+  else if (b.id == 'wipe') { if (b.dataset.sure) { const s = save.sound; const gen = (save.gen || 0) + 1; save = fresh(); save.sound = s; save.gen = gen; save.film = 1; if (Account.cloud) save.nick = Account.me.name; if (mode == 'base') go('title'); makeTasks(); store(); dress(); drawShop(); delete b.dataset.sure; b.textContent = 'Сброшено'; } else { b.dataset.sure = 1; b.textContent = 'Точно? Нажми ещё'; setTimeout(() => { if (b.dataset.sure) { delete b.dataset.sure; b.textContent = 'Начать с нуля'; } }, 3500); } }
 });
 const press = (id, on, off) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); Sound.init(); try { b.setPointerCapture(e.pointerId); } catch (x) {} on(b); }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, () => off?.(b)); };
 press('bL', () => turn(-1)); press('bR', () => turn(1));
