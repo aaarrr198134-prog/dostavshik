@@ -1,7 +1,7 @@
 // Обработка кадра: мягкое затенение в углах, свечение и цвет. 8: город сверху, 9: крупный план в мультиках.
 const Style = (() => {
-  const T = THREE; let rt, half, quad, qs, qc, u, mAO, mOut, samples = 4, ao = 1;
-  const HEAD = `varying vec2 vUv; uniform sampler2D tC,tD,tA; uniform vec2 px,hx; uniform float near,far,unit,wpx,ao; uniform int mode;
+  const T = THREE; let gray = 0, rt, half, quad, qs, qc, u, mAO, mOut, samples = 4, ao = 1;
+  const HEAD = `varying vec2 vUv; uniform sampler2D tC,tD,tA; uniform vec2 px,hx; uniform float near,far,unit,wpx,ao,gray; uniform int mode;
   float Z(vec2 p){float d=texture2D(tD,p).x;return near*far/(far-d*(far-near));}
   float h(vec2 p){p=fract(p*vec2(.1031,.103));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}`;
   // затенение и свечение считаются в половинном размере: это вчетверо меньше работы
@@ -23,16 +23,17 @@ const Style = (() => {
     if(mode==9){c=tone((l*mix(vec3(s.a),vec3(1.),vec3(.12,.04,.02))+b*.25)*1.25);c=mix(c,c*c*(3.-2.*c),.18);c+=(h(gl_FragCoord.xy+3.)-.5)*.014;}
     else{c=tone((l*mix(vec3(s.a),vec3(1.),vec3(.06,.02,.0))+b*.22)*1.12);
       float g=dot(c,vec3(.3,.59,.11));c=mix(c*vec3(.95,.99,1.06),c*vec3(1.04,1.,.95),smoothstep(.1,.7,g));c=mix(c,c*c*(3.-2.*c),.22);c+=(h(gl_FragCoord.xy+3.)-.5)*.018;}
+    c=mix(c,vec3(dot(c,vec3(.3,.59,.11))),gray);
     c=mix(c,vec3(.118,.055,.196),.34*clamp((length(p-.5)*1.41421-.58)/.42,0.,1.)); // лёгкая виньетка
     gl_FragColor=vec4(c,1.);}`;
   function init() {
-    u = { tC: { value: null }, tD: { value: null }, tA: { value: null }, px: { value: new T.Vector2() }, hx: { value: new T.Vector2() }, near: { value: 1 }, far: { value: 1 }, unit: { value: 1 }, wpx: { value: 20 }, ao: { value: 1 }, mode: { value: 8 } };
+    u = { tC: { value: null }, tD: { value: null }, tA: { value: null }, px: { value: new T.Vector2() }, hx: { value: new T.Vector2() }, near: { value: 1 }, far: { value: 1 }, unit: { value: 1 }, wpx: { value: 20 }, ao: { value: 1 }, gray: { value: 0 }, mode: { value: 8 } };
     const mat = fs => new T.ShaderMaterial({ uniforms: u, vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: fs, depthTest: false, depthWrite: false, toneMapped: false });
     mAO = mat(AO); mOut = mat(OUT); qs = new T.Scene(); qc = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); quad = new T.Mesh(new T.PlaneGeometry(2, 2), mOut); quad.frustumCulled = false; qs.add(quad);
   }
   const sz = new T.Vector2();
   return {
-    set(s, a) { samples = s; ao = a; },
+    set(s, a) { samples = s; ao = a; }, gray(k) { gray = k; },
     render(ren, scene, cam, mode, viewH) {
       if (!u) init(); ren.getDrawingBufferSize(sz);
       if (!rt || rt.width != sz.x || rt.height != sz.y || rt.samples != samples) {
@@ -40,7 +41,7 @@ const Style = (() => {
         half = new T.WebGLRenderTarget(Math.ceil(sz.x / 2), Math.ceil(sz.y / 2), { type: T.HalfFloatType, depthBuffer: false });
       }
       ren.setRenderTarget(rt); ren.render(scene, cam);
-      u.tC.value = rt.texture; u.tD.value = rt.depthTexture; u.tA.value = null; u.px.value.set(1 / sz.x, 1 / sz.y); u.hx.value.set(1 / half.width, 1 / half.height); u.near.value = cam.near; u.far.value = cam.far; u.unit.value = sz.y / innerHeight; u.mode.value = mode; u.wpx.value = sz.y / viewH; u.ao.value = ao;
+      u.tC.value = rt.texture; u.tD.value = rt.depthTexture; u.tA.value = null; u.px.value.set(1 / sz.x, 1 / sz.y); u.hx.value.set(1 / half.width, 1 / half.height); u.near.value = cam.near; u.far.value = cam.far; u.unit.value = sz.y / innerHeight; u.mode.value = mode; u.wpx.value = sz.y / viewH; u.ao.value = ao; u.gray.value = gray;
       if (ao) { quad.material = mAO; ren.setRenderTarget(half); ren.render(qs, qc); u.tA.value = half.texture; }
       quad.material = mOut; ren.setRenderTarget(null); ren.render(qs, qc);
     }
