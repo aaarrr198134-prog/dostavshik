@@ -462,7 +462,7 @@ const day = Day({ $, rub, mmss, clamp, pick, esc, offer, SCN, addr, store, keep,
 Comic.init($('page'), () => ({ fat: Math.max(0, .9 - fit()) }));
 // ---------- вход ----------
 let fresher = !Account.names().length; // на новом устройстве сразу предлагаем создать аккаунт
-function loginUI(err = '') { $('lh').textContent = fresher ? 'Новый аккаунт' : 'Вход'; $('lgo').textContent = fresher ? 'Создать и играть' : 'Войти'; $('lsw').textContent = fresher ? 'У меня уже есть аккаунт' : 'Создать новый аккаунт'; $('lerr').textContent = err; $('lpass').autocomplete = fresher ? 'new-password' : 'current-password'; $('lnote').textContent = Account.online ? 'Имя увидят другие игроки в таблице рекордов. Прогресс откроется на любом устройстве.' : 'Аккаунт и прогресс хранятся в этом браузере. Пароль восстановить нельзя, запомни его.'; }
+function loginUI(err = '') { $('lh').textContent = fresher ? 'Новый аккаунт' : 'Вход'; $('lgo').textContent = fresher ? 'Создать и играть' : 'Войти'; $('lsw').textContent = fresher ? 'У меня уже есть аккаунт' : 'Создать новый аккаунт'; $('lerr').textContent = err; $('lpass').autocomplete = fresher ? 'new-password' : 'current-password'; $('lnote').textContent = Account.online ? 'Имя увидят другие игроки в таблице рекордов. Прогресс откроется на любом устройстве. Пароль восстановить нельзя, запомни его.' : 'Аккаунт и прогресс хранятся в этом браузере. Пароль восстановить нельзя, запомни его.'; }
 async function enterGame() { // после входа: сохранение аккаунта, первый комикс, меню
   read(); if (Account.cloud) { Cloud.back = Account.cloud; Cloud.ready = false; await Cloud.pull(); if (!save.nick) save.nick = Account.me.name; } makeTasks(); dress(); soundUI(); if (save.film) go('title'); else playStory('intro', () => go('title'));
 }
