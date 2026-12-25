@@ -39,6 +39,8 @@ const Sound = (() => {
     ring: play(t => { for (const d of [0, .32]) for (let i = 0; i < 4; i++) tone(hz(i % 2 ? 88 : 83), t + d + i * .06, .07, 'square', .13); }),
     coin: play((t, n = 0) => { tone(hz(84 + n), t, .09, 'square', .12); tone(hz(91 + n), t + .06, .18, 'square', .12); }),
     hit: play(t => { noise(t, .35, 500, 1.2, .6); tone(160, t, .3, 'sawtooth', .4, 45); noise(t + .08, .25, 3200, .4, 3); }),
+    ninja: play(t => { noise(t, .28, 2400, .5, 2.5); tone(1180, t, .1, 'square', .07, 1560); tone(1180, t + .16, .12, 'square', .07, 1560); }),
+    shove: play(t => { noise(t, .2, 700, .9, .8); tone(180, t, .18, 'sine', .5, 70); }),
     bump: play(t => { noise(t, .15, 260, 1, .8); tone(110, t, .14, 'sine', .5, 60); }),
     bark: play(t => { for (const d of [0, .17]) { tone(420, t + d, .1, 'sawtooth', .22, 190); noise(t + d, .09, 900, .35, 1); } }),
     meow: play(t => { tone(620, t, .16, 'sawtooth', .09, 980); tone(980, t + .15, .32, 'sawtooth', .09, 480); }),

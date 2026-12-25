@@ -181,24 +181,24 @@ const KINDS = [{ n: 'Рядом', b: [6, 8], k: 1.66, tip: .6, pay: 1 }, { n: '�
 const level = () => Math.min(6.5, save.done / 3);
 function offer(kind, busy = [], theme = 'old') { // busy: чьи заказы уже висят в телефоне
     const K = KINDS[kind], P = pick(PEOPLE.filter(p => !busy.includes(p[0]))), n = K.b[0] + Math.floor(Math.random() * (K.b[1] - K.b[0] + 1)), street = Math.floor(Math.random() * 3), rain = theme != 'winter' && save.done > 0 && Math.random() < .34, pay = Math.round(n * 17 * K.pay * (1 + save.up.bag * .08) * (bike().pay || 1) * (1 + rank() * .05) * (rain ? 1.2 : 1) / 5) * 5;
-    const limit = Math.round((n * SEG) / 9 * (K.k + level() * .006) + 2 + n * .3 + (rain ? 3 : 0));
+    const limit = Math.round((n * SEG) / 9 * (K.k + level() * .006) + 2 + n * .3 + (rain ? 3 : 0)) + Math.round(n * .6);
     return { rain, n, theme, street, pay, tip: Math.round(pay * K.tip * (1 + save.hero.charm * .08 + G.tips) / 5) * 5, limit, kind: K.n, who: P[0], what: P[1], house: 2 + Math.floor(Math.random() * 88), seed: 1 + Math.floor(Math.random() * 1e5) };
 }
 
 // ---------- поездка ----------
 let R = null, mode = 'menu', paused = false;
 const chunks = new Map();
-function dropChunks() { for (const c of chunks.values()) free(c); chunks.clear(); if (R?.walk) for (const w of R.walk.splice(0)) scene.remove(w.o); }
+function dropChunks() { for (const c of chunks.values()) free(c); chunks.clear(); if (R?.npc) R.npc.splice(0).forEach(npcOff); if (R?.walk) for (const w of R.walk.splice(0)) scene.remove(w.o); }
 function free(c) { scene.remove(c.grp); for (const g of c.grp.userData.own) g.dispose(); c.crit?.forEach(a => a.o.forEach(m => scene.remove(m))); }
 function applyTheme(name, wet) {
   const th = THEMES[name]; World.uWet.value = wet ? 1 : 0; rain.visible = !!wet; Sound.rain(wet && mode == 'ride'); scene.background = new T.Color(th.ground); snow.visible = !!th.snow; daylight();
 }
 function newRun(o, bot) {
   dropChunks(); parts.splice(0).forEach(p => scene.remove(p.m));
-  R = { slowT: 0, slowK: 1, dodge: 0, birdT: 7 + Math.random() * 6, o, bot, s: bot && mode == 'menu' ? stillS() : 7, still: !!bot && mode == 'menu', street: 1, x: 0, speed: 0, path: null, q: 0, energy: 1, boost: false, brake: false, boosting: false, t: 0, hp: bot ? 100 : save.hp, fine: 0, inv: 0, stun: 0, fix: 0, off: 0, head: 0, lean: 0, camX: 0, shake: 0, hits: 0, fin: 0, done: false, plans: [], freeSt: 1, rnd: World.rng(o.seed), level: bot && mode == 'menu' ? 3 : level(), builtW: viewW / 2, steps: 0 };
-  dress(); hero.visible = !R.still; if (R.still) R.inv = 1e9; dropBird(); $('splat').classList.remove('on'); applyTheme(o.theme, o.rain);
+  R = { slowT: 0, slowK: 1, dodge: 0, birdT: 7 + Math.random() * 6, o, bot, s: bot && mode == 'menu' ? stillS() : 7, still: !!bot && mode == 'menu', street: 1, x: 0, speed: 0, path: null, q: 0, energy: 1, boost: false, brake: false, boosting: false, t: 0, hp: bot ? 100 : save.hp, fine: 0, inv: 0, stun: 0, fix: 0, off: 0, head: 0, lean: 0, camX: 0, shake: 0, hits: 0, fin: 0, done: false, plans: [], npc: [], npcT: 0, njT: bot && mode == 'menu' ? 5 : 9 + Math.random() * 9, freeSt: 1, rnd: World.rng(o.seed), level: bot && mode == 'menu' ? 3 : level(), builtW: viewW / 2, steps: 0 };
+  dress(); hero.userData.reset(); hero.visible = !R.still; if (R.still) R.inv = 1e9; dropBird(); $('splat').classList.remove('on'); applyTheme(o.theme, o.rain);
   mark.visible = o.n < 900; mark.position.set(STREETS[o.street], 0, -(o.n * SEG + 11));
-  R.cust = null; syncChunks(); if (R.still) walkers(); hintUpdate();
+  R.cust = null; syncChunks(); walkers(); hintUpdate();
 }
 // в заставке на экране перекрёсток между названием игры и кнопками
 const stillS = () => 3 * SEG + 26 - viewH * (portrait ? .23 : .3);
@@ -231,7 +231,7 @@ function syncChunks() {
     if (i == R.o.n) { const m = World.person(World.rng(R.o.seed), THEMES[R.o.theme].snow); m.position.set(STREETS[R.o.street] + 2.3, .1, -(i * SEG + 11.6)); m.rotation.y = Math.PI; m.scale.setScalar(1.1); c.grp.add(m); m.position.z += i * SEG; R.cust = m; }
     if (R.warm) break; // после старта строим по одному кварталу за кадр
   }
-  jobs = jobs.filter(c => chunks.get(c.i) == c && !c.job(c.i <= need ? 1e9 : performance.now() + 2.5));
+  jobs = jobs.filter(c => { if (chunks.get(c.i) != c) return false; if (!c.job(c.i <= need ? 1e9 : performance.now() + 2.5)) return true; c.job = null; return false; });
   R.warm = 1;
 }
 function bezier(x0, x1, s0) { // S-образный поворот с длиной по точкам
@@ -262,11 +262,12 @@ function float(text, dy = 0) { if (mode != 'ride' && !R.done || R.bot && mode ==
 let tipT = 0;
 function tip(k, text) { if (R.bot || k && save.seen[k]) return; if (k) save.seen[k] = 1; $('tip').textContent = text; $('tip').classList.add('on'); tipT = 3.4; }
 
-function hurt(d, text, stun, soft) {
-  d *= (1 - save.up.frame * .12) * (bike().hit || 1); R.hp = Math.max(0, R.hp - d); R.hits++; R.inv = 2.2 + stun; R.stun = stun * day.daze() * (1 - G.react); R.speed = 0; R.shake = soft ? .35 : .9;
+function hurt(d, text, stun, soft, how, side = Math.random() < .5 ? -1 : 1) { // how: вид падения: side, flip, shove
+  if (how) stun = Math.max(stun, 1.7);
+  d *= (1 - save.up.frame * .12) * (bike().hit || 1); R.hp = Math.max(0, R.hp - d); R.hits++; R.inv = 2.2 + stun; R.stun = stun * day.daze() * (1 - G.react); if (how) hero.userData.fall(how, side, R.stun); R.speed = 0; R.shake = soft ? .35 : .9;
   soft ? Sound.bump() : Sound.hit(); if (mode == 'ride') { try { navigator.vibrate?.(soft ? 60 : 160); } catch (e) {} $('flash').style.opacity = soft ? .18 : .38; setTimeout(() => $('flash').style.opacity = 0, 90); }
   burst(R.x, 1.4, -R.s, soft ? 8 : 18, ['#ffd21f', '#e8504a', '#7ccf4a', '#fff', '#8a8494']); float(text); float('−' + Math.round(d) + '% ' + ride() + 'а', 28);
-  sad(soft ? 1.5 : 2.5); if (R.hp <= 0) { R.fix = 5; sad(3); float('Ремонт на дороге', -30); tip('', Ride() + ' сломался. Ремонт на месте займёт 15 минут'); }
+  sad(soft ? 1.5 : 2.5); if (R.hp <= 0) { R.fix = 5; hero.userData.reset(); sad(3); float('Ремонт на дороге', -30); tip('', Ride() + ' сломался. Ремонт на месте займёт 15 минут'); }
 }
 const sad = v => { if (mode == 'ride' && day.mind(-v * (1 - G.calm))) tip('', 'Костя выгорел. После этого заказа он поедет домой'); }; // неприятности бьют по настроению
 // ---------- живые помехи ----------
@@ -275,6 +276,7 @@ function hinder(t, k, stun, dmg, text) { // помеха сбивает темп
   if (R.hp <= 0) { R.fix = 5; float('Ремонт на дороге', -30); }
 }
 function dodged(t = 'Увернулся!') { R.dodge++; float(t); Sound.coin(4); }
+const njR = new T.Mesh(new T.RingGeometry(1.05, 1.3, 36).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ff3b57', transparent: true, opacity: .9, depthWrite: false, toneMapped: false })); njR.renderOrder = 3; njR.visible = false; scene.add(njR);
 const birdM = World.bird(), dropM = new T.Mesh(new T.SphereGeometry(.24, 10, 8), new T.MeshLambertMaterial({ color: '#f4f3ea' })), aim = new T.Mesh(new T.RingGeometry(.8, 1.02, 32).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ff3b57', transparent: true, opacity: .9, depthWrite: false, toneMapped: false })); aim.renderOrder = 3; birdM.scale.setScalar(1.5); scene.add(birdM, dropM, aim);
 function dropBird() { birdM.visible = dropM.visible = aim.visible = false; if (R) R.bird = null; }
 function critters(dt, i, u, P, cruise) {
@@ -306,16 +308,24 @@ function critters(dt, i, u, P, cruise) {
   else if (!R.still && !R.done && !R.path && (R.birdT -= dt) < 0 && u < 7 && i > 0 && i < R.o.n - 1 && R.speed > 5 && !P.feats[R.street] && !P.crit[R.street]) { const T1 = 1.35; R.bird = { t: 0, T: T1, x: R.x, s: R.s + R.speed * T1 }; birdM.visible = true; Sound.caw(); tip('bird', 'Птица целится в красный круг. Смени темп, чтобы не попасть под него'); }
 }
 // ---------- жизнь города на заставке ----------
-function walkers() { // прохожие вдоль улиц
-  R.walk = []; const r = World.rng(R.o.seed + 5), w = THEMES[R.o.theme].snow; for (const [i, c] of chunks) for (let k = 0; k < 3; k++) { const f = c.plan.feats[k]; if (f && f.kind != 'hole' && f.kind != 'puddle' || !r.chance(.8)) continue; for (let n = r.int(1, 2); n--;) { const o = World.person(r, w), side = r.pick([-1, 1]); scene.add(o); R.walk.push({ o, x: STREETS[k] + side * r.range(2.35, 2.75), a: i * SEG + 1.5, b: i * SEG + 20.5, s: i * SEG + r.range(2, 20), dir: r.pick([-1, 1]), v: r.range(1.1, 2.2), hold: 0, t: r.range(1, 6), ph: r() * 6, k: 0 }); } }
+function walkers() { R.walk = []; } // люди появляются по мере постройки кварталов
+// Прохожий идёт по тротуару, на углу сворачивает вдоль домов и возвращается другой улицей. side: какой стороной улицы
+function walk(dt) {
+  const th = THEMES[R.o.theme].snow; for (const [i, c] of chunks) if (!c.walk) { c.walk = 1; const r = World.rng(R.o.seed + i * 17); if (c.job) { c.walk = 0; continue; }
+    for (let k = 0; k < 3; k++) for (const side of [-1, 1]) if (r.chance(R.still ? .62 : .34) && okWalk(c, k)) { const o = World.walker(r, th); scene.add(o); R.walk.push({ o, i, k, side, s: i * SEG + r.range(2, 20), x: STREETS[k] + side * 2.5, j: r.range(-.18, .18), dir: r.pick([-1, 1]), v: r.range(1.2, 2.5), ax: 0, ph: r() * 6 }); } }
+  for (const w of R.walk) {
+    const c = chunks.get(w.i); if (!c) { scene.remove(w.o); w.dead = 1; continue; } const top = w.i * SEG + 22, bot = w.i * SEG + .1; w.ph += w.v * dt * 4.2;
+    if (w.ax) { // идёт вдоль поперечной улицы к соседнему углу
+      w.x += w.ax * w.v * dt; if ((w.x - w.to) * w.ax >= 0) { w.x = w.to; w.ax = 0; w.k = w.nk; w.side = w.ns; w.dir = w.s > w.i * SEG + 11 ? -1 : 1; }
+    } else { w.s += w.dir * w.v * dt; const end = w.dir > 0 ? w.s >= top + w.j : w.s <= bot + w.j; if (end) { w.s = (w.dir > 0 ? top : bot) + w.j; const nk = w.k + w.side; if (nk < 0 || nk > 2 || !okWalk(c, nk)) w.dir = -w.dir; else { w.nk = nk; w.ns = -w.side; w.ax = w.side; w.to = STREETS[nk] - w.side * 2.5; } } }
+    const h = w.ax ? w.ax > 0 ? 0 : Math.PI : w.dir > 0 ? Math.PI / 2 : -Math.PI / 2; let e = h - w.o.rotation.y; e = Math.atan2(Math.sin(e), Math.cos(e)); w.o.rotation.y += e * Math.min(1, dt * 8); w.o.position.set(w.x + (w.ax ? 0 : w.j), .1 + Math.abs(Math.sin(w.ph)) * .06, -w.s);
+  }
+  R.walk = R.walk.filter(w => !w.dead);
 }
+const okWalk = (c, k) => { const f = c.plan.feats[k]; return !f || f.kind == 'hole' || f.kind == 'puddle'; };
 function idle(dt) {
   for (const [ci, c] of chunks) for (const L of c.lanes) traffic(L, ci * SEG, dt, 1e4);
-  for (const w of R.walk) { // идут, останавливаются, разворачиваются
-    w.t -= dt; if (w.t < 0) { w.t = rnd(2, 7); const q = Math.random(); if (q < .3) w.hold = rnd(1, 3); else if (q < .4) w.dir = -w.dir; } if (w.hold > 0) w.hold -= dt; if (w.s > w.b) w.dir = -1; if (w.s < w.a) w.dir = 1;
-    w.k += ((w.hold > 0 ? 0 : 1) - w.k) * Math.min(1, dt * 5); w.s += w.v * w.k * w.dir * dt; w.ph += w.v * w.k * dt * 4.2; const u = w.o.userData, a = w.k * .55; u.l.rotation.z = Math.sin(w.ph) * a; u.q.rotation.z = -Math.sin(w.ph) * a;
-    let e = (w.dir > 0 ? Math.PI / 2 : -Math.PI / 2) - w.o.rotation.y; w.o.rotation.y += e * Math.min(1, dt * 6); w.o.position.set(w.x, .1 + Math.abs(Math.sin(w.ph)) * .06 * w.k, -w.s);
-  }
+  couriers(dt); stops(dt); walk(dt);
   for (const [i, c] of chunks) for (const a of c.crit) if (a.kind != 'ball') { // собаки и кошки бродят по своему кварталу
     const m = a.o[0], cat = a.kind == 'cat', X = STREETS[a.k]; a.t += dt; a.w = (a.w ?? rnd(0, 3)) - dt;
     if (!a.go) { m.userData.pose(a.t * (cat ? 2 : 5), .08); if (a.w < 0) a.go = { x: X + (Math.random() < .35 ? -Math.sign(a.x - X) : Math.sign(a.x - X)) * rnd(2.1, 2.6), s: i * SEG + rnd(3, 19), v: Math.random() < .3 ? 5.5 : cat ? 1.8 : 2.6 }; }
@@ -355,7 +365,7 @@ function update(dt) {
   if (R.crossed === 0) R.crossed = undefined;
   // люк
   let off = 0;
-  if (f?.kind == 'hole') { const d = f.u - u; if (d < 14 && d > 3) tip('hole', 'Открытый люк. Притормози, и курьер объедет его'); if (d < 4 && d > -2.6 && (R.speed <= 5.4 || R.swerve)) { R.swerve = true; off = 1.5; } else if (d < .9 && d > -.8 && !R.inv && !f.hit) { f.hit = 1; hurt(20 * (B.hole || 1), 'Люк!', .9); } if (d <= -2.6) { if (R.swerve && !f.hit) dodged('Объехал люк!'); R.swerve = false; } } else R.swerve = false;
+  if (f?.kind == 'hole') { const d = f.u - u; if (d < 14 && d > 3) tip('hole', 'Открытый люк. Притормози, и курьер объедет его'); if (d < 4 && d > -2.6 && (R.speed <= 5.4 || R.swerve)) { R.swerve = true; off = 1.5; } else if (d < .9 && d > -.8 && !R.inv && !f.hit) { f.hit = 1; hurt(20 * (B.hole || 1), 'Люк!', .9, 0, 'flip'); } if (d <= -2.6) { if (R.swerve && !f.hit) dodged('Объехал люк!'); R.swerve = false; } } else R.swerve = false;
   if (f?.kind == 'stairs' && u < 5 && u > 0) tip('stairs', `Лестница. Курьер несёт ${ride()} на себе, это медленно`); if (f?.kind == 'hill' && u < 4) tip('hill', 'Горка замедляет. На развилке можно выбрать ровную улицу');
   if (onW) off = 2.05; if (f?.kind == 'works' && u < 5) tip('works', 'Дорожные работы. Курьер обойдёт их пешком по тротуару');
   if (f?.kind == 'puddle') { const d = f.u - u; if (d < 13 && d > 3) o.theme == 'winter' ? tip('ice', 'Лёд. На нём тормоза не работают') : tip('puddle', 'Лужа сбивает скорость');
@@ -368,6 +378,9 @@ function update(dt) {
     const D = ci * SEG;
     for (const L of c.lanes) traffic(L, D, dt, px);
   }
+  // кто терпеливо ждёт у перекрёстка, того водители пропускают
+  if (u < 14) R.pat = 0; else if (R.speed < .8 && u < 22.6 && R.stun <= 0 && R.fix <= 0 && !R.done) R.pat = (R.pat || 0) + dt; R.let = R.pat > 2.6 ? [Math.min(R.x, STREETS[R.pend]) - 2, Math.max(R.x, STREETS[R.pend]) + 2] : null; if (R.let) tip('let', 'Водители видят, что ты ждёшь, и пропускают. Проезжай!');
+  couriers(dt); stops(dt); walk(dt);
   critters(dt, i, u, P, cruise);
   if (R.near !== undefined && i > R.near) { if (R.nearH == R.hits && !R.inv) dodged('Проскочил!'); R.near = undefined; }
   // подсказки в первых заказах
@@ -381,9 +394,9 @@ function update(dt) {
   const g = onF ? heightAt(f.kind, u) : 0, g2 = onF ? heightAt(f.kind, u + .8) - heightAt(f.kind, u - .8) : 0;
   R.y = (R.y ?? 0) + (g - (R.y ?? 0)) * Math.min(1, dt * 16); R.pitch = (R.pitch ?? 0) + (Math.atan2(g2, 1.6) * (R.carry ? 0 : 1) - (R.pitch ?? 0)) * Math.min(1, dt * 9);
   R.lean += (clamp((R.head - oh) / Math.max(dt, .001) * .16, -.45, .45) - R.lean) * Math.min(1, dt * 8);
-  hero.position.set(px, R.y + (R.stun > 0 ? Math.abs(Math.sin(R.stun * 14)) * .15 : 0), -R.s); hero.rotation.set(R.pitch, -R.head - (off - R.off) * .35, 0, 'YXZ');
-  hero.userData.pose(dt, R.speed, R.carry, -R.lean + (slip ? R.wob || 0 : 0) + (R.stun > 0 ? Math.sin(R.stun * 9) * .35 : 0) + (R.fix > 0 ? .7 : 0), R.t);
-  hero.visible = !(R.inv > 0 && R.stun <= 0 && Math.sin(R.inv * 26) > .45);
+  hero.position.set(px, R.y + (R.stun > 0 && !hero.userData.down ? Math.abs(Math.sin(R.stun * 14)) * .12 : 0), -R.s); hero.rotation.set(R.pitch, -R.head - (off - R.off) * .35, 0, 'YXZ');
+  hero.userData.pose(dt, R.speed, R.carry, -R.lean + (slip ? R.wob || 0 : 0) + (R.stun > 0 ? Math.sin(R.stun * 14) * .3 * Math.min(1, R.stun * 2) : 0), R.t + (R.fix || 0), R.fix > 0 ? 'fix' : 0);
+  hero.visible = !(R.inv > 0 && R.stun <= 0 && R.fix <= 0 && Math.sin(R.inv * 26) > .45);
   R.smoke = (R.smoke || 0) + dt; if ((R.hp < 30 || R.fix > 0) && R.smoke > .16) { R.smoke = 0; burst(R.x, 1, -R.s + 1, 1, ['#6d6878', '#8d8896'], 1.6, .8); }
   if (R.boosting && R.smoke > .07) { R.smoke = 0; burst(R.x, .3, -R.s + 1.3, 1, ['#fff', '#ffe9a8'], 1.5, .4); }
   if (R.bot) bot(i, u, P);
@@ -392,40 +405,107 @@ function update(dt) {
 // ---------- машины и пешеходы: у каждого своя скорость, дистанция и настроение ----------
 const rnd = (a, b) => a + Math.random() * (b - a);
 function traffic(L, D, dt, px) {
-  const ls = L.list, n = ls.length, W = L.span * 2;
+  const ls = L.list, n = ls.length, W = L.span * 2; if (L.stop !== undefined && !L.q) L.q = chunks.get(Math.round(D / SEG))?.stops.find(q => q.u == L.u);
   // попутные машины не таранят курьера сзади во время поворота, а притормаживают
   const turn = !L.ped && R.path && Math.sign(STREETS[R.to] - R.path.pts[0][0]) == L.dir && Math.abs(D + L.u - R.s) < 2.6;
   for (let i = 0; i < n; i++) {
     const m = ls[i]; if (m.hold > 0) m.hold -= dt; m.mood -= dt;
-    if (L.ped) {
-      let near = 99, st = 0; for (let k = 0; k < 3; k++) { const d = STREETS[k] - m.x; if (Math.abs(d) < Math.abs(near)) { near = d; st = k; } } const road = Math.abs(near) < 3.1;
-      if (!road && Math.abs(near) < 3.7 && near * m.dir > 0) { if (m.kerb != st) { m.kerb = st; if (Math.random() < .4) m.hold = rnd(.3, 1.5); } } else if (Math.abs(near) > 4) m.kerb = -1; // перед дорогой иногда осматривается
-      if (m.mood < 0 && !road) { m.mood = rnd(1.5, 6); const q = Math.random(); if (q < .3) m.hold = rnd(.6, 2.6); else if (q < .42) m.dir = -m.dir; else m.k = rnd(.75, 1.3); }
-      let v = m.hold > 0 ? 0 : m.v0 * m.k; if (!road) for (const o of ls) if (o != m && o.dir == m.dir && Math.abs(o.du - m.du) < .4) { const g = (o.x - m.x) * m.dir; if (g > 0 && g < 1.2) v = Math.min(v, o.v); }
-      m.v += clamp(v - m.v, -9 * dt, 7 * dt); m.ph += m.v * dt * 4.2;
-      const w = m.o.userData, a = Math.min(1, m.v) * .6; w.l.rotation.z = Math.sin(m.ph) * a; w.q.rotation.z = -Math.sin(m.ph) * a; m.o.rotation.y += ((m.dir > 0 ? 0 : Math.PI) - m.o.rotation.y) * Math.min(1, dt * 7);
-      m.o.position.y = .06 + Math.abs(Math.sin(m.ph)) * .07 * Math.min(1, m.v) + (m.jump > 0 ? Math.sin((m.jump -= dt) / .5 * Math.PI) * .9 : 0);
+    if (L.ped) { // идут без остановок, меняют только темп и обгоняют друг друга
+      if (m.mood < 0) { m.mood = rnd(1.5, 6); m.k = rnd(.8, 1.3); }
+      let v = m.hold > 0 ? 0 : m.v0 * m.k, y = .06; if (m.fall > 0) { m.fall -= dt; const k = 1 - m.fall / 1.5, a = Math.min(1, k * 5) * (1 - clamp((k - .55) / .3, 0, 1)); m.o.rotation.z = a * 1.45; y += Math.sin(Math.min(1, k * 5) * Math.PI) * .35 + a * .12; v = 0; } else m.o.rotation.z = 0; // от удара садится на асфальт и встаёт
+      for (const o of ls) if (o != m && o.dir == m.dir && Math.abs(o.du - m.du) < .4) { const g = (o.x - m.x) * m.dir; if (g > 0 && g < 1.2) { v = Math.min(v, o.v + .3); m.du += (m.du > o.du ? 1 : -1) * dt * .5; } }
+      m.v += clamp(v - m.v, -9 * dt, 7 * dt); m.ph += m.v * dt * 4.2; m.o.rotation.y = m.dir > 0 ? 0 : Math.PI; m.o.position.y = y + Math.abs(Math.sin(m.ph)) * .06 * Math.min(1, m.v); m.o.position.z = -L.u - m.du;
     } else {
       if (m.mood < 0) { m.mood = rnd(1.5, 5); const q = Math.random(); m.k = q < .22 ? rnd(.45, .7) : q < .4 ? rnd(1.15, 1.3) : rnd(.85, 1.1); }
       if (turn) { const d = (R.x - m.x) * L.dir - m.hl; if (d > 0 && d < 3.2) m.hold = Math.max(m.hold, .25); }
-      let v = m.hold > 0 ? 0 : m.v0 * m.k; if (n > 1) { const o = ls[(i + L.dir + n) % n], g = (((o.x - m.x) * L.dir % W) + W) % W - m.hl - o.hl; v = Math.min(v, Math.max(0, o.v + (g - m.gap) * 1.2)); if (g < .4) m.v = Math.min(m.v, o.v); }
+      let v = m.hold > 0 ? 0 : m.v0 * m.k; if (n > 1) { const o = ls[(i + L.dir + n) % n], g = (((o.x - m.x) * L.dir % W) + W) % W - m.hl - o.hl; v = Math.min(v, Math.max(0, o.v + (g - m.gap) * 1.2)); if (g < .4) m.v = Math.min(m.v, o.v);
+        for (const X of STREETS) { const d = (X - m.x) * L.dir, z = m.hl + 1; if (d > z && d < 14 && o.v < 1.5 && g < d + z + .8) v = Math.min(v, Math.sqrt(16 * Math.max(0, d - z - .2))); } } // не загораживаем улицу, если за ней не уместиться
+      if (m.type == 'bus' && L.stop !== undefined) { // автобус подходит к остановке, высаживает и забирает людей
+        const d = (L.stop - m.x) * L.dir; if (m.at) { m.at -= dt; v = 0; if (m.at <= 0) { m.at = 0; m.past = 1; } } else if (!m.past && d > -.4 && d < 13) { v = Math.min(v, Math.sqrt(9 * Math.max(0, d))); if (d < .35 && m.v < 1) { m.at = 2.8; m.v = 0; if (L.q) L.q.board = m; } } if (Math.abs(d) > 13) m.past = 0;
+      }
+      if (R.let && D + L.u > R.s - 1.5 && D + L.u - R.s < 13) { const d = (L.dir > 0 ? R.let[0] : R.let[1]) - m.x, g = d * L.dir - m.hl; if (g > 0 && g < 9) v = Math.min(v, Math.sqrt(16 * Math.max(0, g - .3))); }
+      for (const n of R.npc) { if (n.claim && n.claim.i * SEG == D) { const d = ((L.dir > 0 ? n.claim.lo : n.claim.hi) - m.x) * L.dir - m.hl; if (d > 0 && d < 9) v = Math.min(v, Math.sqrt(16 * Math.max(0, d - .3))); } if (!n.crossed && !n.path && !(n.nj && n.v > 3)) continue; const q = (D + L.u - n.s) * n.dir; if (q > -1.7 && q < (n.nj ? 16 : 6.5)) { const d = (n.x - m.x) * L.dir - m.hl; if (d > -.3 && d < 2.6 + m.v * m.v / 13) v = Math.min(v, Math.sqrt(22 * Math.max(0, d - 1.5))); } } // пропускаем курьеров
       m.v += clamp(v - m.v, -12 * dt, 3.4 * dt);
     }
     m.x += m.v * m.dir * dt; if (Math.abs(m.x) > L.span) { m.x -= Math.sign(m.x) * W; if (!L.ped) m.v0 = m.v1 * rnd(.8, 1.2); } m.o.position.x = m.x;
     if (mode == 'ride' && !R.inv && m.v > 1.2) { const dx = Math.abs(m.x - px) - m.hl, ds = D + L.u + m.du - R.s; if (dx < 1.9 && Math.abs(ds) < m.hw + 1.9 || R.brake && dx < 2.6 && ds > 0 && ds < 6.5) { R.near = D / SEG; R.nearH = R.hits; } } // чуть не столкнулись или пропустили
     if (!R.inv && !R.done && Math.abs(m.x - px) < m.hl + .5 && Math.abs(D + L.u + m.du - R.s) < m.hw + 1.05) {
-      m.hold = 1.5; m.v = 0; if (L.ped) { m.jump = .5; const was = tipNow(); R.fine += 10; const cut = was - tipNow(); hurt(m.dmg, cut > 0 && !R.bot ? 'Извините! Чаевые −' + cut + ' ₽' : 'Извините!', .7, 1); } else { hurt(m.dmg, 'Бам!', 1.1); Sound.horn(); }
+      m.hold = 1.5; m.v = 0; if (L.ped) { m.fall = 1.5; const was = tipNow(); R.fine += 10; const cut = was - tipNow(); hurt(m.dmg, cut > 0 && !R.bot ? 'Извините! Чаевые −' + cut + ' ₽' : 'Извините!', .7, 1); } else { hurt(m.dmg, 'Бам!', 1.1, 0, 'side', -m.dir); m.hold = 2.2; Sound.horn(); }
     }
   }
 }
 
+// ---------- остановки: люди ждут автобус, садятся, на их место приходят новые ----------
+function stops(dt) {
+  for (const [, c] of chunks) for (const q of c.stops) {
+    const m = q.board; if (m && !m.at) q.board = null;
+    for (const w of q.wait) { const z0 = w.z, zd = -q.u + (q.s < 0 ? 1.15 : -1.15); w.t += dt;
+      if (w.on) { const k = Math.min(1, w.t / .9), x = w.x + (w.door - w.x) * k; w.o.position.set(x, .06 + Math.abs(Math.sin(w.t * 11)) * .06, z0 + (zd - z0) * k); w.o.rotation.y = Math.atan2(-(zd - z0), w.door - w.x + .01); if (k >= 1) { w.on = 0; w.gone = 1; w.t = -rnd(4, 9); w.o.visible = false; } }
+      else if (w.gone) { if (w.t > 0) { const k = Math.min(1, w.t / 2.6), x = w.x + q.from * 6 * (1 - k); w.o.visible = true; w.o.position.set(x, .06 + Math.abs(Math.sin(w.t * 9)) * .06, z0); w.o.rotation.y = q.from > 0 ? Math.PI : 0; if (k >= 1) { w.gone = 0; w.o.rotation.y = w.ry; w.t = 0; } } }
+      else if (m && m.at > 1 && w.t > .1) { w.on = 1; w.t = -w.x % .3; w.door = m.x + (q.u == World.LANES.carNear ? 1.6 : -1.6); q.from = Math.random() < .5 ? -1 : 1; } }
+  }
+}
+// ---------- другие курьеры ----------
+const FLEET = [['city', '#b3262e'], ['mtb', '#1d7a4f'], ['road', '#e6e6e2'], ['cargo', '#c8641a'], ['e', '#1f5fa8'], ['es', '#39424e'], ['moped', '#d9483b'], ['old', '#4f7480'], ['moped', '#2f6f9f'], ['foot', '#333']];
+const FIRMS = [{ bag: '#e0ab12', top: '#1f5f66', head: '#e4e4e0' }, { bag: '#e0ab12', top: '#c2452f', head: '#2f7d4f' }, { bag: '#3f9a4a', top: '#2f6b38', head: '#e9e6dc' }, { bag: '#e0662a', top: '#33363e', head: '#e0662a' }, { bag: '#3a6fc0', top: '#2c4a86', head: '#dfe3ea' }];
+const pool = {}; // модели переиспользуем
+function rider(k, f, nj) { const id = nj ? 'nj' + k : k + '-' + f, list = pool[id] ||= [], o = list.find(o => !o.visible) || list[list.push(World.courier(nj ? { id: 'nj', ninja: 1, top: '#17181d', head: '#17181d', legs: '#17181d', shin: '#17181d', feet: '#24262c', bag: '#1d1e24', skin: '#e0b48c', type: ['e', 'es', 'moped'][k], paint: '#17181d' } : { id: 'f' + f, ...FIRMS[f], legs: ['#262a33', '#3b4a5e', '#4a4038'][f % 3], type: FLEET[k][0], paint: FLEET[k][1] })) - 1]; if (!o.parent) { o.scale.setScalar(1.1); scene.add(o); } o.userData.reset(); o.visible = true; return o; }
+const fits = (i, k) => { const f = i >= 0 && i < R.o.n ? plan(i).feats[k] : null; return !f || f.kind == 'hole' || f.kind == 'puddle' || f.kind == 'hill'; };
+function spawnNpc(nj, s, dir, k) {
+  const t = nj ? Math.floor(Math.random() * 3) : Math.floor(Math.random() * FLEET.length), f = Math.floor(Math.random() * FIRMS.length), foot = !nj && FLEET[t][0] == 'foot'; if (k === undefined) k = Math.floor(Math.random() * 3); let i = Math.floor(s / SEG), u = s - i * SEG; if (u > 19 || u < 3) { if (s > R.s) { if (u > 19 && chunks.has(i + 1)) i++; u = 3.2; } else u = u < 3 ? 3 : 18; s = i * SEG + u; } // на перекрёстке не появляются if (!fits(i, k)) k = [0, 1, 2].find(q => fits(i, q)) ?? k;
+  const v0 = nj ? 0 : foot ? 3 : { old: 6, es: 7.6, cargo: 6.2, moped: 8.8, road: 9, e: 8.4 }[FLEET[t][0]] || 7.2, n = { o: rider(t, f, nj), nj, foot, k, s, dir, off: dir * (foot ? 2.4 : 1.25), v: v0, v0: v0 * rnd(.88, 1.12), ph: Math.random() * 9, st: 'ride', t: 0, lean: 0, fallT: 0, greet: rnd(0, 4) }; n.x = STREETS[k] + n.off; R.npc.push(n); return n;
+}
+const npcOff = n => { n.o.visible = false; n.dead = 1; };
+function couriers(dt) {
+  njR.visible = false; const still = R.still, lo = R.s - viewH * (still ? .36 : .5) - 5, hi = R.s + viewH * (still ? .8 : .95) + 5, L0 = R.npc; R.npcT -= dt; R.njT -= dt;
+  if (R.npcT < 0 && L0.filter(n => !n.nj).length < (portrait ? 4 : 6)) { R.npcT = rnd(1.2, 3.6); const back = Math.random() < .42, slow = !back; if (back) { if (hi < R.o.n * SEG) spawnNpc(0, hi - 1, -1); } else if (still || Math.random() < .5) spawnNpc(0, Math.max(1, lo + 1), 1).v0 *= still ? 1 : 1.35; else if (slow && hi < R.o.n * SEG - 30) spawnNpc(0, hi - 1, 1).v0 *= .72; }
+  if (R.njT < 0 && (still || save.done > 1 && R.s < (R.o.n - 2.5) * SEG && R.s > 20) && !L0.some(n => n.nj)) { R.njT = still ? rnd(9, 16) : rnd(14, 24) - Math.min(6, R.level); const ahead = !still && Math.random() < .45; const n = spawnNpc(1, ahead ? hi - 2 : Math.max(1, lo + 1), 1, still ? undefined : R.street); n.ahead = ahead; n.v0 = n.v = ahead ? 5.6 : 11; }
+  for (const n of L0) {
+    const i = Math.floor(n.s / SEG), u = n.s - i * SEG, f = n.path ? null : (i >= 0 && i <= R.o.n ? plan(i) : null)?.feats[n.k], X = STREETS[n.k]; n.t += dt; n.ph += dt; let v = n.v0, off = n.dir * (n.foot ? 2.4 : 1.25), act = 0, carry = false, acc = 6; const ds = n.s - R.s, same = !still && !R.path && !n.path && n.k == R.street;
+    if (n.nj && n.st != 'ride' && !n.path) n.claim = null;
+    if (n.nj && n.st == 'ride' && !still) { v = ds > 6 ? u > 8 && u < 17 ? .8 : 7 : ds < -8 ? 13 : 9; if ((n.life = (n.life || 0) + dt) > 28) n.st = 'gone'; }
+    if (n.fallT > 0) { n.fallT -= dt; v = 0; acc = 16; }
+    else if (n.nj && n.st != 'gone') { // ниндзя догоняет, замахивается плечом и толкает
+      const prey = L0.find(m => !m.nj && !m.foot && m.k == n.k && !m.path && m.dir > 0 && m.fallT <= 0 && Math.abs(m.s - n.s) < 7 && Math.abs(ds) > 12);
+      if (same && !R.done && ds > -26 && ds < 7 && R.fix <= 0 && !R.carry && !(f && (f.kind == 'hill' || f.kind == 'stairs' || f.kind == 'works'))) {
+        if (n.st == 'ride' && !R.inv && Math.abs(ds) < 2 && u < 16.5) { n.st = 'aim'; n.t = 0; n.side = n.x > R.x + R.off ? 1 : -1; Sound.ninja(); }
+        if (n.st == 'ride') { v = ds > -2.6 ? clamp(R.speed - ds * (ds > 0 ? 1 : 1.8), 1.5, 15) : Math.max(12.5, R.speed * 1.5); acc = 11; tip('ninja', 'Ниндзя из чужой доставки! Когда над ним знак, тормози, ускоряйся или уходи на другую улицу'); }
+      }
+      if (n.st == 'aim') {
+        const k = n.t / .95; njR.visible = !still; njR.position.set(n.x, (n.y || 0) + .14, -n.s); njR.scale.setScalar(1.5 - Math.min(1, k) * .5); act = n.x > R.x ? 1 : -1; off = act * 1.2; v = clamp(R.speed - (ds - .1) * 1.6, 0, 11.6); acc = 5.5;
+        if (k >= 1 || !same || Math.abs(ds) > 3.2) { const hitNow = k >= 1 && same && Math.abs(ds) < 1.5 && !R.inv; n.st = 'gone'; n.t = 0; if (hitNow) { hurt(9, 'Ниндзя толкнул!', 1.8, 0, 'shove', -act); Sound.shove(); } else if (!R.done) { dodged('Ушёл от ниндзя!'); if (Math.random() < .6 && Math.abs(ds) < 5) { n.fallT = 1.9; n.o.userData.fall('shove', -act, 1.9); } } }
+      } else if (n.st == 'ride' && prey) { v = Math.max(n.v0, prey.v + 3); off = prey.off + (prey.off > 0 ? -1.15 : 1.15); if (Math.abs(prey.s - n.s) < 1 && Math.abs(n.x - prey.x) < 1.5) { prey.fallT = 2.3; prey.o.userData.fall('shove', Math.sign(prey.x - n.x) || 1, 2.3); n.st = 'gone'; Sound.shove(); burst(prey.x, 1, -prey.s, 7, ['#ffd21f', '#e8504a', '#7ccf4a'], 4, .7); } }
+    } else if (n.nj) { v = still ? 11 : ds > 0 ? 14 : 2.5; acc = 7; if (!still && n.t > 3 && (ds < -viewH * .36 || ds > viewH * .75)) npcOff(n); }
+    else if (same && Math.abs(ds) < 5) { if (R.off > .6) off = -1.35; if (n.greet !== null && Math.abs(ds) < 3.5 && (n.greet -= dt) < 0) { n.greet = null; Sound.bell(); } } // свои уступают и здороваются звонком
+    if (n.st != 'aim') for (const m of L0) if (m != n && !m.nj && m.k == n.k && m.dir == n.dir && !m.path && Math.abs(m.off - off) < .8) { const g = (m.s - n.s) * n.dir; if (g > .5 && g < 3.4) v = Math.min(v, Math.max(0, m.v - (2.6 - g))); }
+    if (f?.kind == 'hill') { if (u > World.HILL.a && u < World.HILL.b) v *= .6; } else if (f?.kind == 'stairs' && u > World.STAIR.a - .3 && u < World.STAIR.d) { carry = true; v = Math.min(v, 3.4); off *= .7; } else if (f?.kind == 'works' && u > World.WORKS.a - 1.6 && u < World.WORKS.b + .6) { carry = true; v = Math.min(v, 3.6); off = 2.15 * n.dir; } else if (f?.kind == 'hole' && Math.abs(f.u - u) < 4 && Math.abs(off) < 1.35) off = Math.sign(off || 1) * 1.4;
+    // перекрёсток: ждём просвет между машинами, иногда сворачиваем
+    const near = 5 + n.v * n.v / 24, cu = n.dir > 0 ? 22 - u : u + (u < near ? 0 : 99), ci = n.dir > 0 ? i : i - 1, cc = chunks.get(ci), ni = n.dir > 0 ? i + 1 : i - 1;
+    if (n.crossed && u > 9 && u < 13) { n.crossed = 0; n.to = null; }
+    if (!n.path && !n.crossed && cu > 0 && cu < near && cc && n.st != 'aim' && n.st != 'gone') {
+      if (n.to == null) { n.to = n.k; n.wait = 0; const o = [n.k - 1, n.k + 1].filter(q => q >= 0 && q < 3 && fits(ni, q)), go = !still && n.nj && n.k != R.street ? o.filter(q => Math.abs(q - R.street) < Math.abs(n.k - R.street)) : n.nj ? [] : o; if (!fits(ni, n.k) && o.length) n.to = pick(o); else if (go.length && Math.random() < (n.nj ? .5 : .25)) n.to = pick(go); }
+      const Y = STREETS[n.to], tr = n.to != n.k, bold = n.nj || n.wait > 2.5; const first = !L0.some(m => m != n && !m.dead && (m.claim && m.claim.i == ci || m.k == n.k && m.dir == n.dir && !m.path && !m.crossed && !m.nj && (m.s - n.s) * n.dir > 0 && (m.s - n.s) * n.dir < 4)); let busy = tr && !n.claim && !first ? 1 : 0; if (tr && (n.claim || first)) { n.claim = { i: ci, lo: Math.min(X, Y) - 1.8, hi: Math.max(X, Y) + 1.8 }; if (n.wait > 9 && fits(ni, n.k)) { n.to = n.k; n.claim = null; } } // поворот: машины придерживаются, пока курьер переезжает
+      for (const l of cc.lanes) if (!l.ped) for (const m of l.list) { const d = (n.x - m.x) * l.dir; if (n.claim ? m.x + m.hl > n.claim.lo && m.x - m.hl < n.claim.hi : bold ? Math.abs(d) < m.hl + (n.wait > 4 ? .3 : .9) || !n.nj && d > 0 && d < m.hl + m.v * .6 : d > -m.hl - .8 && d < m.hl + 1 + m.v * 1.3) busy = 1; }
+      if (busy) v = Math.min(v, Math.sqrt(14 * Math.max(0, cu - .6))); if (busy && n.v < .3) n.wait += dt; if (tr && !n.claim && n.wait > 9 && fits(ni, n.k)) n.to = n.k;
+    }
+    if (!n.path && !n.crossed && (n.dir > 0 ? u >= 22 : u < .25)) { n.crossed = 1; if (n.to != null && n.to != n.k) n.path = { a: n.k, b: n.to, s0: n.s }; }
+    n.v += clamp(v - n.v, -Math.max(acc, 12) * dt, acc * dt); if (n.v < .03 && !v) n.v = 0; n.s += n.v * n.dir * dt * (n.path ? .68 : 1); let head = n.dir > 0 ? 0 : Math.PI;
+    if (n.path) { const p = n.path, q = clamp((n.s - p.s0) * n.dir / 8, 0, 1), e = q * q * (3 - 2 * q), D = STREETS[p.b] - STREETS[p.a]; n.x = STREETS[p.a] + D * e + n.off; head = Math.atan2(-(D * 6 * q * (1 - q) / 8), n.dir) ; if (q >= 1) { n.k = p.b; n.path = null; n.claim = null; } }
+    else { const want = STREETS[n.k] + off, d = want - n.x, w = clamp(d * 4, -2.6, 2.6) * (n.fallT > 0 ? 0 : 1); n.x += w * dt; n.off = n.x - STREETS[n.k]; head += -Math.atan2(w, Math.max(3, n.v)) * n.dir; }
+    const F = f && (f.kind == 'hill' || f.kind == 'stairs') ? f.kind : 0, y = F ? heightAt(F, u) : 0, y2 = F ? heightAt(F, u + .8 * n.dir) - heightAt(F, u - .8 * n.dir) : 0; n.y = (n.y ?? y) + (y - (n.y ?? y)) * Math.min(1, dt * 16);
+    n.o.position.set(n.x, n.y, -n.s); let e = head - n.o.rotation.y; e = Math.atan2(Math.sin(e), Math.cos(e)); n.o.rotation.y = n.fresh === undefined ? head : n.o.rotation.y + e * Math.min(1, dt * 9); n.fresh = 1; n.o.rotation.x = F && !carry ? Math.atan2(y2, 1.6) : 0;
+    n.o.userData.pose(dt, n.v, carry, clamp(e * .5, -.3, .3), n.ph, act ? -act * Math.min(1, n.t * 2.2) : 0);
+    if (n.s < lo - 16 || n.s > hi + 16 || !chunks.has(Math.floor(n.s / SEG))) npcOff(n);
+  }
+  R.npc = L0.filter(n => !n.dead);
+}
 // Автопилот: едет в заставке и используется для проверки баланса.
 function bot(i, u, P) {
   const cost = f => !f ? 0 : { hole: .9, hill: 1.6, stairs: 3, works: 2.6, puddle: .5 }[f.kind];
   R.brake = false; R.boost = R.bot == 2 && R.energy > .5 && u < 16;
   if (R.path) return; if (R.giveUp == i) R.q = 0; else if (u < BLOCK && i < R.o.n - 1) { const N = plan(i + 1); let best = R.street, bc = cost(N.feats[R.street]) ; for (const d of [-1, 1]) { const k = R.street + d; if (k < 0 || k > 2) continue; const c = cost(N.feats[k]) + .55; if (c < bc - .01) { bc = c; best = k; } } R.q = best - R.street; }
   const f = P.feats[R.street]; if (f?.kind == 'hole' && f.u - u < 5.5 && f.u - u > -1.5) { R.brake = R.speed > 5; }
-  const K = save.hero, nb = chunks.get(i); if (R.bird && !R.bird.f && R.bird.t > .5) R.brake = true;
+  const nj = R.npc.find(n => n.st == 'aim'); if (nj && nj.t > .3) R.brake = true; const K = save.hero, nb = chunks.get(i); if (R.bird && !R.bird.f && R.bird.t > .5) R.brake = true;
   for (const [, c] of chunks) for (const a of c.crit) { if (a.kind == 'dog' && a.st == 1) { if (R.energy > .25 && R.speed > 5) R.boost = true; else if (R.s - a.s < 4) R.brake = true; } const d = a.s - R.s; if (a.k != R.street) continue; if (a.kind == 'cat' && a.st < 2 && d > 1.5 && d < (a.st ? 6 : 9) && R.speed > 3) R.brake = true; if (a.kind == 'ball' && !a.st && d > 1 && d < 5) { const q = (a.t + d / Math.max(R.speed, 4)) % 3, z = q < 1.5 ? q : q - 1.5; if (z > .22 && z < .92) R.brake = R.speed > 2; } }
   const c = chunks.get(i); if (c && u > 13 && u < 21.5) {
     let clash = false; const from = STREETS[R.street], w = R.q ? bezier(from, STREETS[clamp(R.street + R.q, 0, 2)], 22).pts : null, vv = Math.max(R.speed, 6);
@@ -591,6 +671,7 @@ addEventListener('contextmenu', e => e.preventDefault()); addEventListener('resi
 
 // ---------- кадр ----------
 const seenUI = {}, put = (id, v) => { if (seenUI[id] !== v) { seenUI[id] = v; $(id).textContent = v; } }, fill = (id, v) => { v = v.toFixed(3); if (seenUI[id] !== v) { seenUI[id] = v; $(id).style.transform = `scaleX(${v})`; } }; // страницу трогаем, только когда значение поменялось
+const njW = document.createElement('div'); njW.className = 'warn nj'; njW.textContent = '!'; njW.hidden = true; $('hud').append(njW);
 const warns = [0, 1, 2].map(() => { const e = document.createElement('div'); e.className = 'warn'; e.textContent = '!'; e.hidden = true; $('hud').append(e); return e; });
 function hud(dt) {
   const o = R.o, left = o.limit - R.t, late = left < 0; put('tm', (late ? '−' : '') + mmss(left)); put('tl', late ? 'опоздание' : 'до чаевых');
@@ -602,6 +683,9 @@ function hud(dt) {
   let w = 0; const i = Math.floor(R.s / SEG), c = chunks.get(i), u = R.s - i * SEG;
   if (c && u > 2 && u < BLOCK + 5) for (const L of c.lanes) { if (L.ped || w > 2 || L.u < u - 1) continue; let best = null, bd = 13; for (const m of L.list) { const [sx, sy] = screen(m.x + m.hl * L.dir, 1, -(i * SEG + L.u)), out = L.dir > 0 ? sx < 0 : sx > innerWidth, d = (R.x - m.x) * L.dir; if (out && d > 0 && d < 22 && d - 8 < bd) { bd = d - 8; best = sy; } } if (best !== null) { const e = warns[w++]; e.hidden = false; e.style.left = (L.dir > 0 ? 26 : innerWidth - 26) + 'px'; e.style.top = best + 'px'; } }
   for (; w < 3; w++) warns[w].hidden = true;
+  // ниндзя: знак над головой перед толчком, а пока он догоняет сзади, знак у нижнего края
+  const nj = R.done ? null : R.npc.find(n => n.nj && (n.st == 'aim' || n.st == 'ride' && n.k == R.street && n.s < R.s && R.s - n.s < 16)); njW.hidden = !nj;
+  if (nj) { const [x, y] = screen(nj.x, 2.6, -nj.s), b = innerHeight - (innerWidth < innerHeight ? 172 : 40), hit = nj.st == 'aim'; njW.classList.toggle('hit', hit); njW.style.left = clamp(x, 28, innerWidth - 28) + 'px'; njW.style.top = Math.min(y - (hit ? 20 : 0), b) + 'px'; njW.style.transform = 'scale(' + (hit ? 1 + Math.abs(Math.sin(nj.t * 13)) * .3 : .85) + ')'; if (!hit && y < innerHeight - 6) njW.hidden = true; }
 }
 function camera(dt, snap) {
   const k = snap ? 1 : Math.min(1, dt * 4); R.camX += (R.x * (viewW > 40 ? .3 : .42) - R.camX) * k; const ahead = viewH * (portrait ? .13 : .24), sh = R.shake * .5, tx = R.camX + (Math.random() - .5) * sh, tz = -(R.s + ahead) + (Math.random() - .5) * sh;
@@ -652,7 +736,7 @@ const Tune = {
   label() { if (!this.el) { this.el = document.createElement('div'); this.el.id = 'fps'; document.body.append(this.el); const g = ren.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); this.gpu = String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)).slice(0, 90); } this.el.textContent = `${Math.round(1000 / this.ms)} кадров, качество ${LV.length - lvl} из ${LV.length}, ${cv.width}×${cv.height}. ${this.gpu}`; }
 };
 addEventListener('resize', () => { Tune.lock = false; Tune.prev = 0; Tune.skip = 20; Tune.t = []; });
-window.__game = { playStory, day, offer, Cloud, rebuild() { dropChunks(); R.warm = 0; syncChunks(); }, start, tick, hud, go, attract, render: () => { ren.shadowMap.needsUpdate = true; Style.render(ren, scene, cam, 8, viewH); }, set level(l) { Tune.set(l); }, get level() { return lvl; }, Tune, get R() { return R; }, chunks, crit: i => chunks.get(i)?.crit[0], get save() { return save; }, get mode() { return mode; }, info: ren.info, turn };
+window.__game = { hurt, spawnNpc, scr: (...a) => screen(...a), playStory, day, offer, Cloud, rebuild() { dropChunks(); R.warm = 0; syncChunks(); }, start, tick, hud, go, attract, render: () => { ren.shadowMap.needsUpdate = true; Style.render(ren, scene, cam, 8, viewH); }, set level(l) { Tune.set(l); }, get level() { return lvl; }, Tune, get R() { return R; }, chunks, crit: i => chunks.get(i)?.crit[0], get save() { return save; }, get mode() { return mode; }, info: ren.info, turn };
 const unload = () => { $('load').style.opacity = 0; $('load').style.pointerEvents = 'none'; setTimeout(() => $('load')?.remove(), 450); };
 const boot = async () => { let room; Story.init({ ren, sky: () => (room ||= sky(World.light(.2))).texture }); resize(); makeTasks(); attract(); camera(0, true); soundUI(); go('title'); ren.render(scene, cam); const net = Cloud.init(); requestAnimationFrame(t => { last = t; frame(t); });
   if (self.claude?.use) await Promise.race([net, new Promise(r => setTimeout(r, 4000))]); // внутри Claude вход уже выполнен

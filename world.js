@@ -62,7 +62,7 @@ const World = (() => {
   const col = c => colCache[c] || (colCache[c] = new T.Color(c));
   const q1 = new T.Quaternion(), e1 = new T.Euler(), v1 = new T.Vector3(), v2 = new T.Vector3(), n3 = new T.Matrix3();
   // Вид материала на каждую вершину. Узор считает шейдер.
-  const K = { plain: 0, asphalt: 1, paving: 2, tile: 3, grass: 4, plaster: 5, leaf: 6, gravel: 7, glass: 8, wood: 9, water: 10, paint: 11, car: 12, snow: 14, lit: 20, lamp: 22 }; // lit: окно, которое вечером загорается (дробная часть задаёт, когда), lamp: фонарь или фара
+  const K = { plain: 0, asphalt: 1, paving: 2, tile: 3, grass: 4, plaster: 5, leaf: 6, gravel: 7, glass: 8, wood: 9, water: 10, paint: 11, car: 12, snow: 14, lit: 20, lamp: 22, legL: 30, legR: 31 }; // lit: окно, которое вечером загорается (дробная часть задаёт, когда), lamp: фонарь или фара
   let kinds = {}; // цвет -> материал для текущей темы
   class Builder {
     constructor(obj) { this.parts = []; this.base = new T.Matrix4(); this.k = 1; this.obj = obj; this.kind = null; }
@@ -114,7 +114,7 @@ const World = (() => {
   matWorld.onBeforeCompile = s => {
     s.uniforms.tN = { value: noiseTex }; s.uniforms.uTime = uTime; s.uniforms.uWet = uWet; s.uniforms.uLamp = uLamp;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float kind;uniform float uTime;varying float vK;varying vec3 vWp,vWn;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvK=kind;vWp=(modelMatrix*vec4(position,1.)).xyz;if(kind>5.5&&kind<6.5)transformed.xz+=(sin(uTime*1.4+vWp.x*.7+vWp.z*.5)*.6+sin(uTime*3.1+vWp.x*2.+vWp.y)*.25)*.045*clamp(vWp.y,0.,3.);vWn=mat3(modelMatrix)*normal;');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvK=kind;vWp=(modelMatrix*vec4(position,1.)).xyz;if(kind>5.5&&kind<6.5)transformed.xz+=(sin(uTime*1.4+vWp.x*.7+vWp.z*.5)*.6+sin(uTime*3.1+vWp.x*2.+vWp.y)*.25)*.045*clamp(vWp.y,0.,3.);if(kind>29.5){float a_=sin((modelMatrix[3].x+modelMatrix[3].z)*4.2)*.62*(kind>30.5?-1.:1.),y_=transformed.y-.72;transformed.xy=vec2(transformed.x*cos(a_)-y_*sin(a_),transformed.x*sin(a_)+y_*cos(a_)+.72);}vWn=mat3(modelMatrix)*normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying float vK;varying vec3 vWp,vWn;uniform float uTime,uWet,uLamp;uniform sampler2D tN;
       float h21(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
@@ -145,7 +145,7 @@ const World = (() => {
         return vec4(m,H);}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       int kd=vK>21.5?0:vK>19.5?8:int(vK+.5);float ro_=.88;
-      if(vK>21.5){totalEmissiveRadiance+=vColor*uLamp*1.9;diffuseColor.rgb*=1.-.6*uLamp;}else if(vK>19.5){float o_=smoothstep(0.,.18,uLamp-(vK-20.)*.75);totalEmissiveRadiance+=vColor*o_*1.12;diffuseColor.rgb=mix(vec3(.054,.098,.144),vec3(.02),o_);}vec4 sf=surf(kd,vWp,normalize(vWn),ro_);diffuseColor.rgb*=sf.rgb;`)
+      if(vK>21.5&&vK<29.){totalEmissiveRadiance+=vColor*uLamp*1.9;diffuseColor.rgb*=1.-.6*uLamp;}else if(vK>19.5&&vK<21.5){float o_=smoothstep(0.,.18,uLamp-(vK-20.)*.75);totalEmissiveRadiance+=vColor*o_*1.12;diffuseColor.rgb=mix(vec3(.054,.098,.144),vec3(.02),o_);}vec4 sf=surf(kd,vWp,normalize(vWn),ro_);diffuseColor.rgb*=sf.rgb;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=ro_;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       if(sf.a!=0.){vec3 sx=dFdx(vViewPosition),sy=dFdy(vViewPosition);vec3 R1=cross(sy,normal),R2=cross(normal,sx);float dt=dot(sx,R1);
@@ -260,6 +260,24 @@ const World = (() => {
   function vehicle(type, r) { const c = r.pick(CARC); return mesh(cached('v' + type + c, b => VEH[type].make(b, c))); }
 
   const SKIN = ['#f0c09a', '#d99a6c', '#8f5a3c', '#f5cfae'], CLO = ['#9c3a34', '#3d5f86', '#b08a3a', '#4d6b52', '#6d5570', '#cfc9bc', '#b57a80', '#2b3a52', '#3a3b40'], HAIR = ['#3b2a22', '#6a4526', '#d8a24a', '#22222a', '#b9b9c0'];
+  // Прохожий одной сеткой: походку считает шейдер, поэтому людей может быть много
+  function walker(r, winter, stand) {
+    const c = r.pick(CLO), h = r.pick(HAIR), sk = r.pick(SKIN), kind = r.pick([0, 1, 2, 3, 3, 0]), p = r.pick(['#39415f', '#6b5b4a', '#2f3b46', '#7b3f58']), cap = r.pick(CLO), bag = r.pick(CLO);
+    return mesh(cached(['wk', c, h, sk, kind, p, cap, bag, !!winter, !!stand].join(), b => {
+      b.add(S.cap, c, 0, .62, 0, .46, 1.0, .78); for (const q of [-1, 1]) { b.add(S.cap, c, .02, .72, q * .43, .2, .82, .2, q * -.1); b.add(S.ball, sk, .05, .7, q * .47, .15, .17, .15); }
+      b.add(S.cap, sk, 0, 1.5, 0, .2, .3, .2); b.add(S.ball, sk, .04, 1.8, 0, .4, .46, .38); b.add(S.ball, winter ? cap : h, -.03, 1.86, 0, .45, .42, .43);
+      if (kind == 1) b.rbox('#fff7e8', .1, .35, .72, .4, .5, .3, .06, .03); if (kind == 2) { b.add(S.cyl, '#cbb486', 0, 1.98, 0, 1, .04, 1); b.add(S.cyl, '#b99c66', 0, 2.0, 0, .5, .18, .5); } if (kind == 3) b.rbox(bag, -.42, .85, 0, .34, .7, .6, .12, .06);
+      for (const q of [-1, 1]) { b.kind = stand ? null : q > 0 ? K.legL : K.legR; b.add(S.cap, p, 0, .02, q * .2, .24, .8, .25); b.box('#2c2430', .08, 0, q * .2, .4, .14, .26); }
+    }));
+  }
+  // Остановка: павильон у стены, скамейка, знак и разметка. s: сторона дороги, -1 ближняя, 1 дальняя
+  function busStop(c, x, s) {
+    const { b } = c, z = -26 - s * 4.02, f = s; b.kind = K.car; // f: куда смотрит открытая сторона
+    for (const q of [-1.3, 1.3]) { b.box('#3a4550', x + q, 0, z - f * .32, .09, 1.95, .09); b.box('#3a4550', x + q, 0, z + f * .3, .07, 1.95, .07); }
+    b.kind = K.glass; b.box('#7fa3b5', x, .35, z - f * .36, 2.55, 1.3, .05); b.kind = K.car; b.rbox('#2f7d6b', x, 1.95, z + f * .02, 2.95, .1, 1.02, .1, .03); b.box('#e8b90f', x, 1.97, z + f * .51, 2.6, .1, .04); b.kind = K.wood; b.box('#a8703f', x - .25, .42, z - f * .12, 1.7, .07, .36); b.kind = null; for (const q of [-.95, .45]) b.box('#3a4550', x + q, 0, z - f * .12, .07, .42, .3);
+    b.box('#d9d8d2', x + 1.05, .45, z - f * .3, .5, 1.05, .04); b.box('#b3403a', x + 1.05, .8, z - f * .27, .4, .5, .02); b.add(S.cyl, '#8b929b', x - 1.95, 0, z + f * .62, .07, 2.3, .07); b.rbox('#f2c414', x - 1.95, 1.95, z + f * .62, .62, .5, .06, .06, .02); b.box('#1c2530', x - 1.95, 2.08, z + f * .62, .4, .24, .1); b.box('#fff3d0', x, 1.9, z, 1.9, .04, .12);
+    for (let i = 0; i < 7; i++) b.add(S.box, '#e6b91a', x - 3 + i, .03, -26 - s * 2.16, .95, .02, .1, 0, i % 2 ? .5 : -.5); // жёлтый зигзаг на асфальте
+  }
   function person(r, winter) { // смотрит в +x
     const g = new T.Group(), c = r.pick(CLO), h = r.pick(HAIR), sk = r.pick(SKIN), kind = r.int(0, 4), p = r.pick(['#39415f', '#6b5b4a', '#2f3b46', '#7b3f58']);
     const body = mesh(cached(['p', c, h, sk, kind, !!winter].join(), b => {
@@ -505,6 +523,8 @@ const World = (() => {
       const s = sign('ПРОДУКТЫ', 5); s.position.set(5, 6.5, -4); grp.add(s); awning(c, 2.8, -7, 6, -1, '#ffb400');
       for (let i = 0; i < 5; i++) { b.rbox('#c98f55', 2.25, 0, -4.4 - i * 1.1, .7, .45, .8, .06, .03); for (let q = 0; q < 5; q++) b.add(S.leaf, ['#ff5a4e', '#ffb02e', '#7ccf4a', '#ffe066', '#a855c7'][i], 2.25 + r.range(-.2, .2), .5, -4.4 - i * 1.1 + r.range(-.25, .25), .28, .26, .28); }
     }
+    // остановки: где они есть, решаем до сборки сетки, людей на них ставим потом
+    const stops = []; if (!plan.noTraffic && !plan.start) for (const u of [LANES.carNear, LANES.carFar]) if (r.chance(.55)) { const q = { u, x: r.pick([-5, 5]), s: u == LANES.carNear ? -1 : 1, wait: [] }; stops.push(q); busStop(c, q.x, q.s); }
     let job = null; const own = grp.userData.own = [];
     own.push(...grp.children.map(o => o.geometry));
     job = b.job(G => { grp.add(mesh(G, matWorld)); own.push(G); }); if (!lazy) { job(0); job = null; }
@@ -516,10 +536,10 @@ const World = (() => {
     if (!plan.noTraffic) {
       const span = X1 + 8, dir = r.pick([1, -1]);
       const mk = (u, d, ped) => {
-        const L = { u, dir: d, ped, span, list: [] };
+        const L = { u, dir: d, ped, span, list: [] }; if (!ped) { const q = stops.find(q => q.u == u); if (q) L.stop = q.x; }
         let x = -span + r.range(0, 8); const dens = Math.max(.74, 1 - level * .033);
         while (x < span - (ped ? 2 : 7)) {
-          const type = ped ? 'ped' : r.pick(['car', 'car', 'taxi', 'van', 'bus', 'scooter', 'scooter']), o = ped ? person(r, th.snow) : vehicle(type, r), v = ped ? { hl: .4, hw: .4, dmg: 9 } : VEH[type];
+          const type = ped ? 'ped' : r.pick(['car', 'car', 'taxi', 'van', 'bus', 'scooter', 'scooter']), o = ped ? walker(r, th.snow) : vehicle(type, r), v = ped ? { hl: .4, hw: .4, dmg: 9 } : VEH[type];
           const dir = ped ? r.pick([1, -1]) : d, V = ped ? r.pick([[1.2, 2], [1.4, 2.2], [2, 2.9], [3.2, 4.2]]) : { car: [4.4, 7.2], taxi: [5.4, 7.8], van: [4, 6], bus: [3.4, 4.8], scooter: [5.4, 8.8] }[type];
           const v0 = r.range(...V) + (ped ? 0 : level * .14), du = ped ? dir * .3 + r.range(-.28, .28) : type == 'scooter' ? r.range(-.45, .45) : r.range(-.12, .12);
           const m = { x: x + v.hl, o, type, ...v, dir, v0, v1: v0, v: v0, k: r.range(.8, 1.15), du, gap: r.range(1.1, 3.6), mood: r.range(0, 5), hold: 0, kerb: -1, ph: r() * 6 };
@@ -527,14 +547,17 @@ const World = (() => {
           if (!ped) { const p = new T.Mesh(poolGeo, matPool); p.scale.set(5, 3, 3); p.position.set(v.hl + 1.6, .12, 0); p.renderOrder = 2; o.add(p); }
           x += v.hl * 2 + (ped ? (r.chance(.3) ? r.range(.8, 3) : r.range(8, 26)) : r.chance(.35) ? r.range(3, 9) : r.range(16, 46)) * dens; // то кучкой, то с большим просветом
         }
+        if (L.stop !== undefined && !L.list.some(m => m.type == 'bus')) { const q = L.list.reduce((a, m) => a && Math.abs(a.x) > Math.abs(m.x) ? a : m, null); if (q) { grp.remove(q.o); const o = vehicle('bus', r); q.o = o; q.type = 'bus'; Object.assign(q, { hl: VEH.bus.hl, hw: VEH.bus.hw, dmg: VEH.bus.dmg }); q.v0 = q.v1 = r.range(3.6, 4.8); o.rotation.y = d > 0 ? 0 : Math.PI; o.position.set(q.x, .06, -u - q.du); grp.add(o); } }
         lanes.push(L);
       };
+      for (const q of stops) { const s = q.s;
+        for (let k = r.int(1, 3); k--;) { const o = walker(r, th.snow, 1), x = q.x - .9 + k * .75, z = -26 - s * 3.75; o.position.set(x, .06, z); o.rotation.y = s * Math.PI / 2 * -1 + r.range(-.4, .4); grp.add(o); q.wait.push({ o, x, z, ry: o.rotation.y, t: 0 }); } }
       const n = level < 1 ? 1 : 2; // в первых заказах машин меньше
-      if (n > 1 || r.chance(.5)) mk(LANES.carNear, dir, 0); else mk(LANES.carFar, -dir, 0);
-      if (n > 1 && r.chance(.45 + level * .08)) mk(LANES.carFar, -dir, 0);
+      const has = u => stops.some(q => q.u == u), near = n > 1 || has(LANES.carNear) || r.chance(.5); if (near) mk(LANES.carNear, dir, 0); // где есть остановка, там ходит автобус
+      if (!near || has(LANES.carFar) || n > 1 && r.chance(.45 + level * .08)) mk(LANES.carFar, -dir, 0);
       if (r.chance(.75)) mk(r.chance(.5) ? LANES.pedNear : LANES.pedFar, r.pick([1, -1]), 1);
     }
-    return { i, grp, lanes, plan, job };
+    return { i, grp, lanes, stops, plan, job };
   }
   const poolGeo = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   function poolsGeo(list) {
@@ -553,14 +576,22 @@ const World = (() => {
     b.add(S.box, c, 0, .53, 1.34, .22, .04, .44); b.box('#fff6cf', 0, 1.18, -1.21, .17, .17, .12); b.box('#ff3b3b', 0, .44, 1.57, .18, .12, .05); for (const [x, y, z] of [[.03, .8, -1.225], [-.02, 1.1, -1.2]]) b.box('#7a4326', x, y, z, .07, .13, .02);
     b.kind = K.wood; b.rbox('#7a5636', 0, .335, .14, .38, .035, 1.7, .05, .01); b.kind = null; b.add(HB8, '#c9c5b8', .3, 1.79, -1.1, .15, .13, .15);
   }
-  function courier() {
+  // P: цвета и вид. Без P это Костя, его одежду перекрашивает wear()
+  function courier(P) {
+    const C = { top: '#1f5f66', head: '#e4e4e0', legs: '#262a33', shin: '#252a33', feet: '#d5d3cc', bag: '#e0ab12', skin: '#d9a57e', id: '', ...P }, own = k => k + C.id;
     const root = new T.Group(), bike = new T.Group(), man = new T.Group(); root.add(bike, man);
     const wheelG = cached('wheel', b => { b.add(S.ring, '#1d1b26', 0, 0, 0, 1.35, 1.35, 1.1, 0, Math.PI / 2); b.add(S.ring, '#dfe3ea', 0, 0, 0, 1.12, 1.12, .5, 0, Math.PI / 2); for (let i = 0; i < 4; i++) b.add(S.box, '#c9ced8', 0, -.5, 0, .04, 1, .04).k = 1; b.add(S.box, '#c9ced8', 0, 0, -.5, .04, .04, 1); });
     const w1 = mesh(wheelG), w2 = mesh(wheelG); w1.position.set(0, .62, -1.1); w2.position.set(0, .62, 1.05); bike.add(w1, w2);
-    let frame, kick = false; const paint = (c, type = 'city') => { kick = type == 'old';
-      const fat = type == 'mtb' ? 1.75 : type == 'road' ? .7 : 1; if (kick) { w1.scale.set(.8, .4, .4); w2.scale.copy(w1.scale); w1.position.set(0, .27, -1.24); w2.position.set(0, .27, 1.3); } else { w1.scale.set(fat, 1, 1); w2.scale.copy(w1.scale); w1.position.set(0, .62, -1.1); w2.position.set(0, .62, 1.05); }
-      const G = cached('frame' + c + type, b => { b.kind = K.car;
-        if (kick) return kickScooter(b, c); const tube = (z1, y1, z2, y2, t = .13) => { const L = Math.hypot(z2 - z1, y2 - y1); b.add(S.box, c, 0, y1, z1, t, L, t, Math.atan2(z2 - z1, y2 - y1)); };
+    // vehicle: 'bike' крутит педали, 'kick' толкается ногой, 'stand' стоит на электросамокате, 'seat' сидит на мопеде, 'foot' идёт пешком
+    let frame, way = 'bike'; const paint = (c, type = 'city') => { way = { old: 'kick', es: 'stand', moped: 'seat', foot: 'foot' }[type] || 'bike'; bike.visible = way != 'foot'; const low = way == 'kick' || way == 'stand';
+      const fat = type == 'mtb' ? 1.75 : type == 'road' ? .7 : type == 'moped' ? 2.6 : 1; if (low) { w1.scale.set(.8, .4, .4); w2.scale.copy(w1.scale); w1.position.set(0, .27, -1.24); w2.position.set(0, .27, 1.3); } else if (way == 'seat') { w1.scale.set(fat, .62, .62); w2.scale.copy(w1.scale); w1.position.set(0, .4, -1.15); w2.position.set(0, .4, .95); } else { w1.scale.set(fat, 1, 1); w2.scale.copy(w1.scale); w1.position.set(0, .62, -1.1); w2.position.set(0, .62, 1.05); }
+      const G = cached('frame' + c + type + (way == 'seat' ? C.bag : ''), b => { b.kind = K.car;
+        if (way == 'kick') return kickScooter(b, c); const tube = (z1, y1, z2, y2, t = .13) => { const L = Math.hypot(z2 - z1, y2 - y1); b.add(S.box, c, 0, y1, z1, t, L, t, Math.atan2(z2 - z1, y2 - y1)); };
+        if (way == 'stand') { b.rbox('#1d2026', 0, .24, .1, .44, .13, 2.0, .1, .03); b.rbox(c, 0, .37, .1, .36, .02, 1.7, .06, .01); tube(-1.24, .3, -1.02, 1.75, .13); b.box('#1d2026', 0, 1.74, -1.03, 1.1, .08, .08); b.box('#4fd0ff', 0, 1.83, -1.03, .16, .03, .12); b.add(S.box, c, 0, .53, 1.34, .22, .04, .44); b.kind = K.lamp; b.box('#fff6cf', 0, 1.2, -1.2, .17, .17, .1); b.box('#ff3b3b', 0, .44, 1.57, .18, .12, .05); b.kind = null; return; }
+        if (way == 'seat') { // мопед с коробом
+          b.rbox(c, 0, .42, .62, .56, .55, 1.25, .2, .08); b.rbox('#2a2c33', 0, .3, -.22, .5, .12, .75, .08, .03); b.rbox(c, 0, .4, -.8, .6, .95, .26, .12, .06); tube(-1.15, .4, -.78, 1.45, .14); b.box('#23252b', 0, 1.42, -.76, 1.15, .09, .09); b.rbox('#23252b', 0, .95, .42, .42, .14, .95, .14, .05);
+          b.rbox(C.bag, 0, 1.1, 1.18, 1.0, .85, .82, .08, .04); b.box('#241d3d', 0, 1.8, 1.18, 1.02, .05, .84); b.box('#fff', 0, 1.35, 1.6, .5, .32, .02); b.kind = K.lamp; b.add(S.ball, '#fff6cf', 0, 1.1, -.95, .26, .24, .14); b.box('#ff3b3b', 0, .75, 1.27, .3, .12, .06); b.kind = null; return;
+        }
         tube(1.05, .62, .15, .55); tube(.15, .55, .35, 1.3); tube(.15, .55, -.75, 1.2); tube(.35, 1.2, -.75, 1.25); tube(1.05, .62, .35, 1.15); tube(-1.1, .62, -.72, 1.45);
         b.box('#2a2735', 0, 1.42, -.78, 1.25, .1, .1); for (const s of [-1, 1]) b.add(S.cap, '#9c3b33', s * .72, 1.47, -.78, .13, .3, .13, 0, 0, s * Math.PI / 2);
         b.rbox('#2a2735', 0, 1.3, .42, .36, .14, .6, .12, .04); b.box('#fff6cf', 0, 1.25, -.95, .22, .2, .14); b.box('#ff3b3b', 0, .95, 1.12, .2, .14, .1); b.box(c, 0, 1.24, 1.05, .22, .05, .9); b.kind = null;
@@ -572,39 +603,69 @@ const World = (() => {
       });
       if (frame) frame.geometry = G; else bike.add(frame = mesh(G));
     };
-    paint('#ff4f6d');
-    const body = mesh(cached('cbody', b => {
-      b.add(S.cap, '#1f5f66', 0, -.08, 0, .78, 1.12, .48); b.add(S.ball, '#1f5f66', 0, .8, 0, .96, .34, .42); b.box('#c9d1cf', 0, .3, -.235, .5, .07, .03);
-      b.add(S.cap, '#d9a57e', 0, .9, -.04, .22, .34, .22); b.add(S.ball, '#d9a57e', 0, 1.2, -.1, .38, .46, .42);
-      b.kind = K.car; b.add(S.ball, '#e4e4e0', 0, 1.3, -.03, .52, .42, .68); for (const x of [-.13, 0, .13]) b.add(S.ball, '#1a1b20', x, 1.44, -.03, .06, .16, .5); b.kind = null; b.box('#15161a', 0, 1.24, -.34, .4, .06, .14);
-      b.rbox('#e0ab12', 0, -.08, .68, 1.12, 1.2, .82, .1, .06); b.rbox('#241d3d', 0, 1.1, .68, .5, .06, .16, .05, .02); b.box('#fff', 0, .55, 1.09, .62, .4, .02); b.box('#241d3d', 0, 1.12, .92, 1.0, .02, .07); b.box('#241d3d', 0, 1.12, .42, 1.0, .02, .07);
+    paint(P?.paint || '#ff4f6d', P?.type);
+    const bagless = P?.type == 'moped', body = mesh(cached(own('cbody') + bagless, b => {
+      b.add(S.cap, C.top, 0, -.08, 0, .78, 1.12, .48); b.add(S.ball, C.top, 0, .8, 0, .96, .34, .42); if (!C.ninja) b.box('#c9d1cf', 0, .3, -.235, .5, .07, .03);
+      b.add(S.cap, C.skin, 0, .9, -.04, .22, .34, .22); b.add(S.ball, C.skin, 0, 1.2, -.1, .38, .46, .42);
+      if (C.ninja) { // чёрный капюшон, маска и красная повязка с хвостами
+        b.add(S.ball, C.head, 0, 1.22, -.02, .5, .56, .54); b.add(S.ball, C.head, 0, 1.08, -.14, .42, .28, .42); b.add(S.cap, C.head, 0, .82, -.02, .32, .4, .32); b.box(C.skin, 0, 1.22, -.3, .3, .1, .06); for (const q of [-.08, .08]) b.box('#111', q, 1.24, -.335, .06, .05, .02);
+        b.add(S.cyl, '#d0202a', 0, 1.33, -.02, .54, .1, .57); for (const q of [-1, 1]) b.add(S.box, '#d0202a', q * .12, 1.3, .3, .1, .04, .55, -.35, q * .35); b.add(S.box, '#d0202a', 0, .18, 0, .82, .1, .52);
+        b.add(S.cyl, '#1a1b20', .34, .55, .3, .07, 1.5, .07, 0, 0, .62); b.add(S.cyl, '#d0202a', -.42, 1.55, .3, .09, .32, .09, 0, 0, .62);
+      } else { b.kind = K.car; b.add(S.ball, C.head, 0, 1.3, -.03, .52, .42, .68); for (const x of [-.13, 0, .13]) b.add(S.ball, '#1a1b20', x, 1.44, -.03, .06, .16, .5); b.kind = null; b.box('#15161a', 0, 1.24, -.34, .4, .06, .14); }
+      if (!bagless) { b.rbox(C.bag, 0, -.08, .68, 1.12, 1.2, .82, .1, .06); b.rbox('#241d3d', 0, 1.1, .68, .5, .06, .16, .05, .02); if (C.ninja) { for (const q of [0, Math.PI / 4]) { b.add(S.box, '#d0202a', 0, .5, 1.1, .5, .1, .02, 0, 0, q); b.add(S.box, '#d0202a', 0, .5, 1.1, .5, .1, .02, 0, 0, q + Math.PI / 2); } b.add(S.box, '#d0202a', 0, 1.14, .68, .9, .03, .12, 0, .78); b.add(S.box, '#d0202a', 0, 1.14, .68, .9, .03, .12, 0, -.78); } else b.box('#fff', 0, .55, 1.09, .62, .4, .02); b.box('#241d3d', 0, 1.12, .92, 1.0, .02, .07); b.box('#241d3d', 0, 1.12, .42, 1.0, .02, .07); }
     }));
     man.add(body);
     // перекраска одежды: исходный цвет детали -> цвет вещи
     const tint = (m, map) => { const g = m.geometry.attributes.color, o = m.userData.base || (m.userData.base = g.array.slice()), a = o.slice(), L = Object.entries(map).map(([k, v]) => [new T.Color(k), new T.Color(v)]); for (let i = 0; i < a.length; i += 3) for (const [B, N] of L) if (Math.abs(o[i] - B.r) + Math.abs(o[i + 1] - B.g) + Math.abs(o[i + 2] - B.b) < .004) { a[i] = N.r; a[i + 1] = N.g; a[i + 2] = N.b; break; } g.array.set(a); g.needsUpdate = true; };
     const wear = w => { const m = { '#1f5f66': w.top, '#e4e4e0': w.head, '#262a33': w.legs, '#252a33': w.short ? '#d9a57e' : w.legs, '#d5d3cc': w.feet }; for (const q of [body, a1, a2, l1, l2]) tint(q, m); vis.visible = w.kit.head == 'h1' || w.kit.head == 'h3'; fin.visible = w.kit.head == 'h2'; };
-    const arm = cached('arm', b => { b.add(S.cap, '#1f5f66', 0, .02, .06, .21, .68, .21, -Math.PI / 2); b.add(S.cap, '#d9a57e', 0, 0, -.5, .15, .5, .15, -Math.PI / 2); b.add(S.ball, '#1b1c20', 0, 0, -1.0, .2, .18, .22); });
-    const a1 = mesh(arm), a2 = mesh(arm.clone()); a1.position.set(.48, .82, -.05); a2.position.set(-.48, .82, -.05); body.add(a1, a2);
-    const vis = mesh(cached('visor', b => { b.rbox('#15161a', 0, 1.24, -.36, .46, .05, .26, .08, .02); b.add(S.ball, '#fff3c4', 0, 1.4, -.36, .14, .12, .1, 0, 0, 0, K.lamp); })), fin = mesh(cached('hfin', b => b.add(S.ball, '#15161a', 0, 1.31, .2, .32, .3, .6))); body.add(vis, fin);
-    const leg = cached('cleg', b => { b.add(S.cap, '#262a33', 0, -.42, 0, .28, .52, .3); b.add(S.cap, '#252a33', 0, -.76, 0, .24, .5, .26); b.rbox('#d5d3cc', 0, -.88, -.08, .2, .15, .48, .08, .04); });
-    const l1 = mesh(leg), l2 = mesh(leg.clone()); l1.position.set(.24, 1.35, .3); l2.position.set(-.24, 1.35, .3); man.add(l1, l2);
-    let ph = 0, carry = 0;
+    const arm = cached(own('arm'), b => { b.add(S.cap, C.top, 0, .02, .06, .21, .68, .21, -Math.PI / 2); b.add(S.cap, C.ninja ? C.top : C.skin, 0, 0, -.5, .15, .5, .15, -Math.PI / 2); b.add(S.ball, '#1b1c20', 0, 0, -1.0, .2, .18, .22); });
+    const a1 = mesh(arm), a2 = mesh(P ? arm : arm.clone()); a1.position.set(.48, .82, -.05); a2.position.set(-.48, .82, -.05); body.add(a1, a2);
+    const vis = mesh(cached('visor', b => { b.rbox('#15161a', 0, 1.24, -.36, .46, .05, .26, .08, .02); b.add(S.ball, '#fff3c4', 0, 1.4, -.36, .14, .12, .1, 0, 0, 0, K.lamp); })), fin = mesh(cached('hfin', b => b.add(S.ball, '#15161a', 0, 1.31, .2, .32, .3, .6))); vis.visible = fin.visible = false; body.add(vis, fin);
+    const leg = cached(own('cleg'), b => { b.add(S.cap, C.legs, 0, -.42, 0, .28, .52, .3); b.add(S.cap, C.shin, 0, -.76, 0, .24, .5, .26); b.rbox(C.feet, 0, -.88, -.08, .2, .15, .48, .08, .04); });
+    const l1 = mesh(leg), l2 = mesh(P ? leg : leg.clone()); l1.position.set(.24, 1.35, .3); l2.position.set(-.24, 1.35, .3); man.add(l1, l2);
+    // звёздочки над головой после падения
+    const stars = new T.Group(); for (let i = 0; i < 3; i++) { const q = mesh(cached('star', b => { b.add(S.box, '#ffd21f', 0, -.12, 0, .1, .24, .06, 0, 0, 0, K.lamp); for (const a of [1.05, -1.05]) b.add(S.box, '#ffd21f', -Math.sin(a) * -.12, -Math.cos(a) * .12, 0, .1, .24, .06, 0, 0, a, K.lamp); }), matObj, false); q.position.set(Math.cos(i * 2.09) * .42, 0, Math.sin(i * 2.09) * .42); stars.add(q); } stars.visible = false; root.add(stars);
+    let ph = 0, carry = 0, fall = null; const E = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, L = (a, b, k) => a + (b - a) * k;
+    // падение по времени k от 0 до 1: полёт, лежит, встаёт, поднимает транспорт, садится
+    function crash(dt) {
+      const f = fall; f.t += dt; const k = Math.min(1, f.t / f.T), s = f.side, fly = E(0, .2, k), up = E(.42, .58, k), lift = E(.62, .8, k), on = E(.84, 1, k), foot = way == 'foot', flip = f.kind == 'flip', bend = E(.58, .66, k) * (1 - E(.72, .84, k));
+      const far = flip ? 1.9 : f.kind == 'shove' ? .7 : 1.15, side = flip ? .1 : f.kind == 'shove' ? 1.5 : .85, arc = Math.sin(Math.min(1, k / .2) * Math.PI) * (flip ? 1.15 : .7);
+      // транспорт валится набок и скользит, потом его поднимают
+      const down = fly * (1 - lift), nose = flip ? Math.sin(Math.min(1, k / .18) * Math.PI) * .9 : 0; bike.position.set(s * .25 * down, .12 * down, -.35 * down); bike.rotation.set(-nose, s * .5 * down, s * 1.38 * down, 'YXZ');
+      if (k < .2) w1.rotation.x = w2.rotation.x -= dt * 9; else if (k < .5) w1.rotation.x -= dt * 6 * (1 - k * 2);
+      // курьер летит, падает на асфальт, встаёт и подходит к рулю
+      const walk = E(.58, .66, k), px = L(s * side * fly, s * .78, walk) * (1 - on), pz = L(-far * fly, -.35, walk) * (1 - on), lie = fly * (1 - up);
+      man.position.set(px, .3 * lie + arc, pz); man.rotation.set(-(flip ? L(0, 1.5 + (1 - fly) * 0, fly) + (k < .2 ? Math.sin(fly * Math.PI) * 1.8 : 0) : 1.42 * fly) * (1 - up) - .75 * bend, s * L(.9 * fly, -1.25, walk) * (1 - on), (f.kind == 'shove' && k < .2 ? s * fly * 5.2 * (1 - fly) : 0));
+      const rideY = way == 'kick' || way == 'stand' ? 1.27 : 1.35, sh = Math.sin(f.t * 16) * .22 * (E(.24, .3, k) - E(.5, .58, k)); body.position.set(0, L(rideY, .87, fly * (1 - on)), L(.35, 0, fly * (1 - on))); body.rotation.set(L(-.45, -.55 * bend, fly) * 1, sh, 0);
+      const st = Math.sin(f.t * 11) * (E(.56, .6, k) - E(.66, .7, k)) * .6; l1.position.set(.24, L(rideY, .87, fly * (1 - on)), L(.3, 0, fly * (1 - on))); l2.position.set(-.24, l1.position.y, l1.position.z); l1.rotation.set(.35 * lie + st + .5 * on * (way == 'bike' ? 1 : 0), 0, .28 * lie); l2.rotation.set(-.3 * lie - st + .5 * on * (way == 'bike' ? 1 : 0), 0, -.28 * lie);
+      a1.rotation.set(L(-.15, 1.5, lie) + bend * -.5, 0, lie * .9); a2.rotation.set(L(-.15, 1.3, lie) + bend * -.5, 0, -lie * .9); if (foot) bike.visible = false;
+      stars.visible = k > .22 && k < .6; if (stars.visible) { stars.rotation.y = f.t * 5; stars.position.set(px * L(1, 1, up) - 0, L(.95, 2.75, up), pz - 1.45 * (1 - up)); }
+      if (k >= 1) { fall = null; stars.visible = false; man.position.set(0, 0, 0); man.rotation.set(0, 0, 0); a1.rotation.set(-.15, 0, 0); a2.rotation.set(-.15, 0, 0); l1.rotation.set(0, 0, 0); l2.rotation.set(0, 0, 0); body.rotation.set(0, 0, 0); bike.rotation.set(0, 0, 0); }
+    }
     root.userData = {
       paint, wear, shape(f) { man.scale.x = 1 + .42 * f; body.scale.z = 1 + .2 * f; }, // f: полнота
-      pose(dt, speed, carrying, lean, t) {
-        ph += dt * (carrying ? 9 : Math.min(12, 2 + speed * .85)) * (speed > .2 ? 1 : 0);
-        carry += ((carrying ? 1 : 0) - carry) * Math.min(1, dt * 9);
-        w1.rotation.x = w2.rotation.x -= carrying ? 0 : speed * dt / (kick ? .26 : .62);
-        bike.position.set(.72 * carry, .95 * carry, .1 * carry); bike.rotation.set(0, 0, -.55 * carry);
+      fall(kind, side = 1, T0 = 1.9) { fall = { kind, side: side < 0 ? -1 : 1, t: 0, T: T0 }; }, get down() { return fall ? fall.t / fall.T : 0; }, reset() { if (fall) { fall.t = 99; crash(0); } },
+      pose(dt, speed, carrying, lean, t, act) { // act: 'fix' чинит на обочине, число от -1 до 1: замах плечом
+        if (fall) { root.rotation.z = 0; crash(dt); return; }
+        const foot = way == 'foot', low = way == 'kick' || way == 'stand'; if (foot) carrying = true;
+        ph += dt * (foot ? speed * 3.1 : carrying ? 9 : Math.min(12, 2 + speed * .85)) * (speed > .2 ? 1 : 0);
+        carry += ((carrying ? 1 : 0) - carry) * Math.min(1, dt * 9); if (foot) carry = 1;
+        w1.rotation.x = w2.rotation.x -= carrying ? 0 : speed * dt / (low ? .26 : way == 'seat' ? .4 : .62);
+        bike.position.set(.72 * carry, .95 * carry, .1 * carry); bike.rotation.set(0, 0, -.55 * carry); man.position.set(0, 0, 0); man.rotation.set(0, 0, 0); body.rotation.y = 0;
         root.rotation.z = lean * (1 - carry);
         const up = carry; body.position.set(0, 1.35 - .5 * up + Math.abs(Math.sin(ph)) * .06 * (up || .3), .35 - .3 * up); body.rotation.x = -.55 * (1 - up);
-        for (const [l, s] of [[l1, 1], [l2, -1]]) { l.position.y = 1.35 - .5 * up; l.position.z = .3 - .25 * up; l.rotation.x = up > .5 ? Math.sin(ph) * .7 * s : .55 + Math.sin(ph) * .42 * s; }
-        a1.rotation.x = up > .5 ? .9 : -.15; a2.rotation.x = up > .5 ? -.9 + Math.sin(ph) * .4 : -.15;
-        if (kick && up <= .5) { // стоит на деке и отталкивается ногой
-          const q = 1 - up, p = ph * .62, push = speed > .4 ? 1 : 0, c = Math.cos(p), low = Math.max(0, Math.sin(p)) * push; // low: нога у земли
-          body.position.set(0, 1.27 - .4 * up - low * .07, .1); body.rotation.x = -(.2 + low * .12) * q; a1.rotation.x = a2.rotation.x = -.1 * q + low * .1;
-          l1.position.set(.12, 1.26 - .4 * up, .12); l1.rotation.x = .06; l2.position.set(-.3, 1.26 - .4 * up - low * .22, .14); l2.rotation.set(push ? c * .95 - .1 : -.1, 0, -.32 * q);
-        } else { l1.position.x = .24; l2.position.x = -.24; l2.rotation.z = 0; }
+        for (const [l, s] of [[l1, 1], [l2, -1]]) { l.position.y = 1.35 - .5 * up; l.position.z = .3 - .25 * up; l.rotation.set(up > .5 ? Math.sin(ph) * .7 * s : .55 + Math.sin(ph) * .42 * s, 0, 0); }
+        a1.rotation.set(up > .5 ? foot ? .9 + Math.sin(ph) * .5 : .9 : -.15, 0, 0); a2.rotation.set(up > .5 ? foot ? .9 - Math.sin(ph) * .5 : -.9 + Math.sin(ph) * .4 : -.15, 0, 0); if (foot) for (const a of [a1, a2]) a.rotation.x += .65;
+        if (way == 'seat' && up <= .5) { // сидит на мопеде, ноги на подножке
+          body.position.set(0, 1.1, .32); body.rotation.x = -.16; for (const [l, s] of [[l1, 1], [l2, -1]]) { l.position.set(.2 * s, 1.12, .2); l.rotation.set(1.12, 0, .1 * s); } a1.rotation.x = a2.rotation.x = -.32;
+        } else if (low && up <= .5) { // стоит на деке, на простом самокате отталкивается ногой
+          const q = 1 - up, p = ph * .62, push = way == 'kick' && speed > .4 ? 1 : 0, c = Math.cos(p), lo = Math.max(0, Math.sin(p)) * push; // lo: нога у земли
+          body.position.set(0, 1.27 - .4 * up - lo * .07, .1); body.rotation.x = -(.2 + lo * .12) * q; a1.rotation.x = a2.rotation.x = -.1 * q + lo * .1;
+          l1.position.set(.12, 1.26 - .4 * up, .12); l1.rotation.x = .06; l2.position.set(way == 'kick' ? -.3 : -.12, 1.26 - .4 * up - lo * .22, way == 'kick' ? .14 : .42); l2.rotation.set(way == 'kick' ? push ? c * .95 - .1 : -.1 : .04, 0, way == 'kick' ? -.32 * q : 0);
+        } else { l1.position.x = .24; l2.position.x = -.24; }
+        if (act == 'fix') { // транспорт вверх колёсами, Костя на колене с ключом
+          root.rotation.z = 0; bike.position.set(0, low ? 1.75 : 1.5, 0); bike.rotation.set(0, 0, Math.PI); w1.rotation.x -= dt * 7; man.position.set(-1.05, 0, -.5); man.rotation.set(0, -1.35, 0); body.position.set(0, .62, .05); body.rotation.set(-.42, Math.sin(t * 2) * .12, 0); l1.position.set(.24, .72, 0); l1.rotation.set(1.35, 0, 0); l2.position.set(-.24, .72, 0); l2.rotation.set(-1.15, 0, 0); a1.rotation.set(.1 + Math.sin(t * 9) * .4, 0, 0); a2.rotation.set(.35, 0, 0);
+        } else if (act) { body.rotation.y = act * .5; root.rotation.z = lean - act * .28; (act > 0 ? a1 : a2).rotation.set(.2, 0, act * 1.25); } // замах в сторону act
       }
     };
     return root;
@@ -626,5 +687,5 @@ const World = (() => {
   const ball = () => mesh(cached('ball', b => { b.add(S.ball, '#e9e6dc', 0, 0, 0, .56, .56, .56); for (const [x, y, z] of [[0, .24, 0], [.2, .05, .13], [-.2, .05, .13], [0, .05, -.24], [.14, -.18, -.1], [-.14, -.18, -.1]]) b.add(S.ball, '#23252b', x, y, z, .17, .17, .17); }));
   function bird() { const g = new T.Group(), b = mesh(cached('bird', b => { b.add(S.cap, '#8d929b', 0, 0, .5, .34, 1, .3, -Math.PI / 2); b.add(S.ball, '#5b626e', 0, .06, -.62, .28, .28, .32); b.add(S.cone, '#c98a2b', 0, .04, -.75, .08, .2, .08, -Math.PI / 2); b.box('#5b626e', 0, 0, .62, .34, .04, .4); })), wg = cached('wing', b => { const P = [[0, -.2], [.55, -.34], [1.3, .3], [.62, .14], [0, .26]], y = .03, up = []; for (let i = 1; i < 4; i++) { const [a, c, d] = [P[0], P[i], P[i + 1]].map(p => [p[0], y, p[1]]), k = v => [v[0], -y, v[2]]; up.push([a, d, c], [k(a), k(c), k(d)]); } b.add(custom(up), '#8f959f', 0, 0, 0); b.add(S.box, '#4a505b', 1.0, .035, .12, .5, .02, .12, 0, -.75); }), l = mesh(wg), r = mesh(wg); r.rotation.y = Math.PI; g.add(b, l, r); g.userData.flap = t => { l.rotation.z = Math.sin(t) * .6; r.rotation.z = Math.sin(t) * .6; }; return g; }
 
-  return { BIKE_COL: { old: '#4f7480', city: '#b3262e', road: '#e6e6e2' }, K, flat, loft, sign, uTime, uWet, light, lamps, WORKS, T, SEG, BLOCK, STREETS, LANES, HILL, STAIR, THEMES, rng, chunk, heightAt, beast, ball, bird, courier, person, mesh, Builder, S, matWorld, matObj, matGlow, matPool, poolGeo };
+  return { BIKE_COL: { old: '#4f7480', city: '#b3262e', road: '#e6e6e2' }, K, flat, loft, sign, uTime, uWet, light, lamps, WORKS, T, SEG, BLOCK, STREETS, LANES, HILL, STAIR, THEMES, rng, chunk, heightAt, beast, ball, bird, courier, person, walker, mesh, Builder, S, matWorld, matObj, matGlow, matPool, poolGeo };
 })();
