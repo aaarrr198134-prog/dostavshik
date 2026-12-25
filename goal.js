@@ -9,7 +9,7 @@ const Goal = g => {
   let shown = 0, news = 0;
   function put(sum) { // кладёт деньги и возвращает, сколько легло и сколько кусочков открылось
     const s = g.save, n = clamp(Math.floor(sum), 0, Math.min(s.money, left())), was = tiles(); if (n <= 0) return { n: 0, t: 0 };
-    s.money -= n; G().s += n; const t = tiles() - was; if (t > 0) s.d.psy = Math.min(100, s.d.psy + PSY * t); return { n, t };
+    s.money -= n; G().s += n; const t = tiles() - was; if (t > 0) g.cheer(PSY * t); return { n, t };
   }
   function pic() {
     const t = tiles(), done = full(), art = Comic.art('coast').replace(/^<svg[^>]*>|<\/svg>$/g, '');

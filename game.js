@@ -7,7 +7,7 @@ const mmss = t => { t = Math.ceil(Math.abs(t)); return Math.floor(t / 60) + ':' 
 
 // ---------- сохранение ----------
 const KEY = 'dostavshik-1';
-const newDay = () => ({ n: 1, clock: 0, sta: 100, psy: 80, form: 0, o: 0, m: 0, ok: 0, eve: 0, burn: 0 }); // день, часы смены, стамина, психика, итоги
+const newDay = () => ({ n: 1, clock: 0, sta: 92, psy: 85, form: 0, bon: 0, o: 0, m: 0, ok: 0, eve: 0, burn: 0 }); // день, часы смены, стамина, психика, итоги
 const fresh = () => ({ d: newDay(), money: 0, total: 0, done: 0, streak: 0, best: 0, hp: 100, up: { gear: 0, motor: 0, brake: 0, frame: 0, susp: 0, bag: 0 }, seen: {}, sound: true, bike: 'old', own: ['old'], story: [], film: 0, tasks: [], gen: 0, at: 0, nick: '', hero: { legs: 0, stam: 0, react: 0, agil: 0, power: 0, charm: 0 }, wear: { head: 'h0', top: 't0', legs: 'l0', feet: 's0' }, wardrobe: [], cond: {}, goal: { s: 0, need: 500000, share: 10, day: 0 }, st: { ok: 0, m: 0, coins: 0, hits: 0, dodge: 0, clean: 0, streak: 0, spent: 0 }, top: [], last: [] });
 const norm = s => { const f = fresh(); return { ...f, ...s, d: { ...f.d, ...s.d }, up: { ...f.up, ...s.up }, hero: { ...f.hero, ...s.hero }, wear: { ...f.wear, ...s.wear }, cond: { ...s.cond }, goal: { ...f.goal, ...s.goal, need: f.goal.need, day: s.goal?.s >= f.goal.need ? s.goal.day || 0 : 0 }, story: (s.story || []).filter(c => c != 'sea' || s.goal?.s >= f.goal.need), // цена мотоцикла задаётся здесь, а не в сохранении
   st: { ...f.st, ...s.st } }; }; // старые сохранения дополняются новыми полями
@@ -426,14 +426,15 @@ function traffic(L, D, dt, px) {
       m.v += clamp(v - m.v, -9 * dt, 7 * dt); m.ph += m.v * dt * 4.2; m.o.rotation.y = m.dir > 0 ? 0 : Math.PI; m.o.position.y = y + Math.abs(Math.sin(m.ph)) * .06 * Math.min(1, m.v); m.o.position.z = -L.u - m.du;
     } else {
       if (m.mood < 0) { m.mood = rnd(1.5, 5); const q = Math.random(); m.k = q < .22 ? rnd(.45, .7) : q < .4 ? rnd(1.15, 1.3) : rnd(.85, 1.1); }
+      m.jam = m.v > 1 ? 0 : m.v < .15 && !(m.hold > 0) && !m.at ? (m.jam || 0) + dt : m.jam || 0; // сколько стоит без дела: чем дольше, тем меньше вежливости, иначе перекрёсток запирается
       if (turn) { const d = (R.x - m.x) * L.dir - m.hl; if (d > 0 && d < 3.2) m.hold = Math.max(m.hold, .25); }
       let v = m.hold > 0 ? 0 : m.v0 * m.k; if (n > 1) { const o = ls[(i + L.dir + n) % n], g = (((o.x - m.x) * L.dir % W) + W) % W - m.hl - o.hl; v = Math.min(v, Math.max(0, o.v + (g - m.gap) * 1.2)); if (g < .4) m.v = Math.min(m.v, o.v);
-        for (const X of STREETS) { const d = (X - m.x) * L.dir, z = m.hl + 1; if (d > z && d < 14 && o.v < 1.5 && g < d + z + .8) v = Math.min(v, Math.sqrt(16 * Math.max(0, d - z - .2))); } } // не загораживаем улицу, если за ней не уместиться
+        if (m.jam < 2) for (const X of STREETS) { const d = (X - m.x) * L.dir, z = m.hl + 1; if (d > z && d < 14 && o.v < 1.5 && g < d + z + .8) v = Math.min(v, Math.sqrt(16 * Math.max(0, d - z - .2))); } } // не загораживаем улицу, если за ней не уместиться
       if (m.type == 'bus' && L.stop !== undefined) { // автобус подходит к остановке, высаживает и забирает людей
         const d = (L.stop - m.x) * L.dir; if (m.at) { m.at -= dt; v = 0; if (m.at <= 0) { m.at = 0; m.past = 1; } } else if (!m.past && d > -.4 && d < 13) { v = Math.min(v, Math.sqrt(9 * Math.max(0, d))); if (d < .35 && m.v < 1) { m.at = 2.8; m.v = 0; if (L.q) L.q.board = m; } } if (Math.abs(d) > 13) m.past = 0;
       }
-      if (R.let && D + L.u > R.s - 1.5 && D + L.u - R.s < 13) { const d = (L.dir > 0 ? R.let[0] : R.let[1]) - m.x, g = d * L.dir - m.hl; if (g > 0 && g < 9) v = Math.min(v, Math.sqrt(16 * Math.max(0, g - .3))); }
-      for (const n of R.npc) { if (n.claim && n.claim.i * SEG == D) { const d = ((L.dir > 0 ? n.claim.lo : n.claim.hi) - m.x) * L.dir - m.hl; if (d > 0 && d < 9) v = Math.min(v, Math.sqrt(16 * Math.max(0, d - .3))); } if (!n.crossed && !n.path && !(n.nj && n.v > 3)) continue; const q = (D + L.u - n.s) * n.dir; if (q > -1.7 && q < (n.nj ? 16 : 6.5)) { const d = (n.x - m.x) * L.dir - m.hl; if (d > -.3 && d < 2.6 + m.v * m.v / 13) v = Math.min(v, Math.sqrt(22 * Math.max(0, d - 1.5))); } } // пропускаем курьеров
+      if (R.let && D + L.u > R.s - 1.5 && D + L.u - R.s < 13) { const d = (L.dir > 0 ? R.let[0] : R.let[1]) - m.x, g = d * L.dir - m.hl; if (g > 0 && g < 9 && (m.jam < 3.5 || R.speed > .8)) v = Math.min(v, Math.sqrt(16 * Math.max(0, g - .3))); }
+      for (const n of R.npc) { if (n.claim && n.claim.i * SEG == D && m.jam < 6) { const d = ((L.dir > 0 ? n.claim.lo : n.claim.hi) - m.x) * L.dir - m.hl; if (d > 0 && d < 9) v = Math.min(v, Math.sqrt(16 * Math.max(0, d - .3))); } if (!n.crossed && !n.path && !(n.nj && n.v > 3)) continue; const q = (D + L.u - n.s) * n.dir; if (q > -1.7 && q < (n.nj ? 16 : 6.5)) { const d = (n.x - m.x) * L.dir - m.hl; if (d > -.3 && d < 2.6 + m.v * m.v / 13) v = Math.min(v, Math.sqrt(22 * Math.max(0, d - 1.5))); } } // пропускаем курьеров
       m.v += clamp(v - m.v, -12 * dt, 3.4 * dt);
     }
     m.x += m.v * m.dir * dt; if (Math.abs(m.x) > L.span) { m.x -= Math.sign(m.x) * W; if (!L.ped) m.v0 = m.v1 * rnd(.8, 1.2); } m.o.position.x = m.x;
@@ -626,7 +627,7 @@ function setPause(p) { if (mode == 'base' && !$('base').hidden) { $('quit').text
 function soundUI() { Sound.set(save.sound); for (const b of ['snd', 'snd2']) $(b).textContent = save.sound ? 'Звук: да' : 'Звук: нет'; }
 
 const day = Day({ $, rub, mmss, clamp, pick, esc, offer, SCN, addr, store, keep, fit, look, gear: () => G, rideName: ride, dress, go, get save() { return save; }, get mode() { return mode; }, set mode(v) { mode = v; }, tasks: taskList, scene: playStory, ready: () => goal.full && !save.goal.day, nick, put: (...a) => put(...a), fill: (...a) => fill(...a), take(o) { chosen = o; if (save.seen.how) start(o); else $('how').hidden = false; } });
-const goal = Goal({ nick, $, rub, clamp, store, get save() { return save; }, fill: (...a) => fill(...a), sea() { const m = mode, f = from; playStory('sea', () => { if (f == 'base' || f == 'eve') day.enter(); else if (m == 'over') mode = 'over'; else go('title'); go('goal'); from = f; }); } });
+const goal = Goal({ cheer: v => day.mind(v), nick, $, rub, clamp, store, get save() { return save; }, fill: (...a) => fill(...a), sea() { const m = mode, f = from; playStory('sea', () => { if (f == 'base' || f == 'eve') day.enter(); else if (m == 'over') mode = 'over'; else go('title'); go('goal'); from = f; }); } });
 Comic.init($('page'), () => ({ fat: Math.max(0, .9 - fit()) }), nick);
 // ---------- вход ----------
 let fresher = !Account.names().length; // на новом устройстве сразу предлагаем создать аккаунт
