@@ -84,7 +84,7 @@ const Story = (() => {
   const sit = a => a.pose({ y: .66, leg: [1.45, 1.5], knee: [-1.4, -1.45], arm: [.75, .75], elbow: [.85, .85], lean: .08, head: [0, .12] });
   function street(theme, sign) {
     const g = new T.Group(), no = { feats: [null, null, null], noTraffic: 1 };
-    for (const i of [0, 1, 2, 3]) { const c = World.chunk(i, { ...no, feats: [null, null, null] }, theme, 14, 1, 4242); g.add(c.grp); }
+    for (const i of [0, 1, 2, 3]) { const c = World.chunk(i, { ...no, fine: true, feats: [null, null, null] }, theme, 14, 1, 4242); g.add(c.grp); }
     if (sign) { const s = World.sign(sign, 3); s.rotation.set(0, -up, 0); s.position.set(2.72, 2.75, -37); g.add(s); const b = new Builder(1); b.box('#2b2320', 2.76, 2.35, -37, .05, .82, 3.1); b.rbox('#a98a66', 2.45, 0, -38.6, .5, .9, .9, .05, .03); for (let i = 0; i < 3; i++) b.rbox('#e0ab12', 2.45, i ? .1 + i * .42 : .9, -38.6 - (i ? 1 : 0), .5, .42, .55, .05, .02); g.add(mesh(b.geo())); }
     return g;
   }
@@ -140,6 +140,6 @@ const Story = (() => {
       if (rain.visible) { rain.position.set(l[0], 0, l[2] + 1.5); const A = rain.geometry.attributes.position.array; for (let i = 0; i < A.length; i += 6) { let y = A[i + 1] - dt * 9; if (y < 0) y += 7; A[i + 1] = y; A[i + 4] = y + .42; } rain.geometry.attributes.position.needsUpdate = true; }
       if (auto && cur.t > h.d) this.next();
     },
-    render(post) { if (cur) Style.render(ren, sc, cam, post ? 9 : 0, Math.tan(cam.fov * Math.PI / 360) * 2); }
+    render() { if (cur) Style.render(ren, sc, cam, 9, Math.tan(cam.fov * Math.PI / 360) * 2); }
   };
 })();

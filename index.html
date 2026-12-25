@@ -15,7 +15,7 @@ html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
 body{background:#b9a68c;color:var(--ink);font:500 16px/1.4 Rubik,"Trebuchet MS",Arial,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
 [hidden]{display:none!important}
 #cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
-#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,transparent 58%,rgba(30,14,50,.34))}
+#fps{position:fixed;left:8px;bottom:4px;z-index:60;font-size:12px;color:#fff;background:rgba(0,0,0,.6);padding:2px 8px;border-radius:6px;pointer-events:none}
 #flash{position:fixed;inset:0;pointer-events:none;background:var(--red);opacity:0;transition:opacity .35s}
 button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:3px;box-shadow:0 0 0 3px #fff}
@@ -101,7 +101,7 @@ h3{margin:16px 0 8px;font-size:18px;font-weight:800}#tk{display:grid;grid-templa
 .nk{display:flex;gap:8px;margin-top:10px}.nk input{flex:1;font:500 16px Rubik,Arial,sans-serif;min-height:46px;border:2px solid var(--ink);border-radius:13px;padding:0 12px;background:#fff;color:var(--ink);user-select:text;-webkit-user-select:text}.nk .buy{padding:0 16px;margin:0}.note{margin:6px 0 0;font-size:13px;font-weight:400;color:#4b4464}
 #fixr{width:100%}#fixr[hidden]{display:none}#snd.chip{min-height:44px;font-weight:700}.purse{align-items:center}
 .link{background:none;text-decoration:underline;color:var(--mute);min-height:44px;font-size:15px;padding:0 6px}
-#load{position:fixed;inset:0;display:grid;place-items:center;background:var(--sun);font-weight:900;font-size:clamp(40px,12vw,80px);letter-spacing:-.03em;transition:opacity .4s}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:var(--sun);font-weight:900;font-size:clamp(40px,12vw,80px);letter-spacing:-.03em;transition:opacity .4s;z-index:50;text-align:center}#load p{margin:0}#begin{margin:22px auto 0;min-width:220px;min-height:66px;font-size:24px;letter-spacing:0}#begin[hidden]{display:none}
 @media(max-width:700px){
  .grid{grid-template-columns:minmax(0,1fr);gap:10px}#orders .sheet,#shop .sheet{align-self:end}
  .ord{flex-direction:row}.ord .pic{width:92px;height:auto;flex:none;padding:8px}.ord .pic span{font-size:13px;padding:3px 7px}.ord .in{padding:10px 12px;gap:4px}
@@ -114,7 +114,7 @@ h3{margin:16px 0 8px;font-size:18px;font-weight:800}#tk{display:grid;grid-templa
 </style>
 </head>
 <body>
-<canvas id="cv"></canvas><div id="vig"></div><div id="flash"></div><svg id="splat" viewBox="0 0 400 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g transform="translate(70 40) scale(.68)" fill="#f3f1e4" stroke="#cfcdb8" stroke-width="3"><path d="M250 190c34-16 66 6 60 36 26 14 14 48-10 46 4 34-6 74-16 74s-10-36-14-62c-10 14-8 84-20 84s-8-60-10-88c-28 6-46-18-32-36-22-18 6-54 42-54z"/><circle cx="196" cy="180" r="13"/><circle cx="338" cy="196" r="9"/><path d="M96 330c18-8 38 4 32 22 8 12-2 22-10 20 0 16-4 40-9 40s-5-26-7-40c-20 4-30-34-6-42z"/><circle cx="142" cy="318" r="7"/></g></svg>
+<canvas id="cv"></canvas><div id="flash"></div><svg id="splat" viewBox="0 0 400 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g transform="translate(70 40) scale(.68)" fill="#f3f1e4" stroke="#cfcdb8" stroke-width="3"><path d="M250 190c34-16 66 6 60 36 26 14 14 48-10 46 4 34-6 74-16 74s-10-36-14-62c-10 14-8 84-20 84s-8-60-10-88c-28 6-46-18-32-36-22-18 6-54 42-54z"/><circle cx="196" cy="180" r="13"/><circle cx="338" cy="196" r="9"/><path d="M96 330c18-8 38 4 32 22 8 12-2 22-10 20 0 16-4 40-9 40s-5-26-7-40c-20 4-30-34-6-42z"/><circle cx="142" cy="318" r="7"/></g></svg>
 
 <div id="hud" hidden>
   <div id="top">
@@ -123,7 +123,7 @@ h3{margin:16px 0 8px;font-size:18px;font-weight:800}#tk{display:grid;grid-templa
     <button id="pause" class="chip" aria-label="Пауза"><svg class="i" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
   </div>
   <div id="stat">
-    <div class="chip"><strong id="bag">0 ₽</strong></div>
+    <div class="chip">Чаевые <strong id="bag">0 ₽</strong></div>
     <div class="chip" id="cond"><span id="condn">Самокат</span><div class="bar"><i id="hp"></i></div></div>
   </div>
   <div id="tip" role="status"></div><div id="fx"></div>
@@ -140,7 +140,7 @@ h3{margin:16px 0 8px;font-size:18px;font-weight:800}#tk{display:grid;grid-templa
 <section id="title" class="scr" hidden>
   <div><h1>Доставщик</h1><p class="sub">Курьер в большом городе</p></div><span></span>
   <div class="acts"><div class="purse"><span class="chip" id="p1"></span><button class="chip" id="snd">Звук: да</button></div><div class="chip rank"><b id="p2"></b><div class="bar"><i id="rk"></i></div><span id="rn"></span></div>
-    <button class="big y" data-go="orders">Взять заказ</button><button class="big" data-go="shop">Мастерская</button><button class="big" data-go="rec">Рекорды</button><button class="big" data-go="hist">История</button></div>
+    <button class="big y" data-go="orders">Взять заказ</button><button class="big" data-go="shop">Мастерская</button><button class="big" data-go="rec">Рекорды</button><button class="big" data-go="hist">Мультики</button></div>
 </section>
 
 <section id="hist" class="scr" hidden><div class="sheet" style="width:min(560px,100%)"><div class="head"><h2>История Кости</h2><button class="x" data-go="title" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="hl"></div></div></section>
@@ -164,7 +164,7 @@ h3{margin:16px 0 8px;font-size:18px;font-weight:800}#tk{display:grid;grid-templa
 
 <section id="pau" class="scr" hidden><div class="sheet bill stack"><h2>Пауза</h2><button class="big y" id="res1">Продолжить</button><div class="two"><button class="big" id="snd2">Звук: да</button><button class="big" id="quit">Бросить заказ</button></div></div></section>
 
-<div id="load">Доставщик</div>
+<div id="load"><div><p>Доставщик</p><button id="begin" class="big" hidden>Начать</button></div></div>
 <script src="three.min.js"></script>
 <script src="world.js"></script>
 <script src="sound.js"></script>
