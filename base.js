@@ -77,8 +77,9 @@ const Base = (() => {
   // ---------- кто чем занят. Точки в комнате: x, z, куда смотреть ----------
   const SPOT = { wait: [-.05, .85, -up + .25], eat: [1.9, -.24, -up], rest: [-2.55, .2, -up], sweep: [.35, .6, -up - .3], cat: [-.7, 1.2, PI - .1], call: [-.25, .95, -up - .3], talk: [.3, -1.5, -.2], fix: [3.33, -.24, PI + .62] };
   const DOOR = [-1.23, -4.0], IN = [-1.2, -3.0], AISLE = -2.62;
+  const keyOf = s => JSON.stringify([s.top, s.look?.legs, s.look?.feet, s.look?.short, Math.round(s.fat * 10), Math.round((s.str || 0) * 5)]); // когда фигуру пора пересобрать
   function kostya(s) {
-    const o = s.look || {}, c = o.kit?.top == 't4' ? { rough: .45 } : {}, p = person('m1', { top: s.top, legs: o.legs || '#262a33', feet: o.feet || '#d5d3cc', short: o.short, trim: '#e0ab12', ...c }, s.fat); p.key = JSON.stringify([s.top, o.legs, o.feet, o.short, Math.round(s.fat * 10)]);
+    const o = s.look || {}, c = o.kit?.top == 't4' ? { rough: .45 } : {}, p = person('m1', { top: s.top, legs: o.legs || '#262a33', feet: o.feet || '#d5d3cc', short: o.short, trim: '#e0ab12', ...c }, s.fat * 1.5); p.key = keyOf(s); if (s.str) People.bulk('m1', p, s.str);
     const R = p.palm(1), L = p.palm(0); p.hold = {}; const put = (k, n, pos, rot, par = R, sc = 1) => { const m = p.hold[k] = prop(n); m.position.set(...pos); m.rotation.set(...rot); m.scale.setScalar(sc); m.visible = false; par.add(m); return m; };
     put('phone', 'phone', [.0, -.05, .012], [0, PI, 0]); put('bun', 'bun', [.02, .03, .04], [PI / 2, 0, 0]); put('wrench', 'wrench', [0, 0, .02], [0, 0, -PI / 2]); const b = p.hold.box = prop('bag'); b.visible = false; p.root.add(b); b.scale.setScalar(.82); b.rotation.y = up; b.position.set(.42, .84, 0); return p;
   }
@@ -158,7 +159,7 @@ const Base = (() => {
       return (t, _, dt = .016) => {
         const s = st(), a = s.act || 'wait', kit = Story.kit; clockLight(s.clock); envLight(s.clock); shadow.material.opacity = mix(.3, .42, clamp((s.clock - .6) * 4, 0, 1));
         if (s.bike != bk) { bk = s.bike; fade = 0; } const bt = bike(bk); if (bt) { u.tB.value = bt; fade = Math.min(1, fade + dt * 3); } u.uK.value = fade;
-        if (K.key != JSON.stringify([s.top, s.look?.legs, s.look?.feet, s.look?.short, Math.round(s.fat * 10)])) { const n = kostya(s); Object.assign(n, { x: K.x, z: K.z, ry: K.ry, now: K.now, wt: K.wt, low: K.low, yy: K.yy }); K.root.parent.add(n.root); drop(K); G.all[0] = K = n; } // переоделся в мастерской
+        if (K.key != keyOf(s)) { const n = kostya(s); Object.assign(n, { x: K.x, z: K.z, ry: K.ry, now: K.now, wt: K.wt, low: K.low, yy: K.yy }); K.root.parent.add(n.root); drop(K); G.all[0] = K = n; } // переоделся в мастерской
         // Костя: сначала встаёт, потом идёт, потом занимается делом
         let S0 = SPOT[a] || SPOT.wait; const carry = a == 'box'; if (carry) { if (cur != 'box') leg = 0; S0 = leg % 2 ? [2.5, -1.62, 0] : [-2.35, -2.72, up]; }
         const seat = a == 'rest', h = K.hold; cur = a; sat = clamp(sat + (seat && Math.hypot(K.x - SPOT.rest[0], K.z - SPOT.rest[1]) < .06 ? dt : -dt) * 1.3, 0, 1); const es = ease(sat);

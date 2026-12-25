@@ -180,6 +180,13 @@ const World = (() => {
       gable: .45, road: '#47484f', cross: '#404148', walk: '#77747a', curb: '#8f8c90', ground: '#67656a', stone: '#85828a', stoneD: '#605e66', leaf: ['#36502f', '#425f36', '#2c4429'], grass: '#46592f'
     }
   };
+  // Времена года: тот же район, но другая листва, трава и земля. Без приставки лето. litter: опавшие листья или лепестки, fall: что летит в воздухе [цвет, сколько, размер]
+  const WT = THEMES.winter, SEASONS = {
+    a: { leaf: ['#c07a24', '#cf9a2a', '#9a5a26', '#b04a22', '#8f7f2e'], grass: '#827a42', litter: ['#c8782a', '#d9a02f', '#a8431f'], fall: ['#d08a2c', 90, .42] },
+    s: { leaf: ['#8fb046', '#eec3d0', '#7d9f3e', '#a5bd55', '#e9b2c4'], grass: '#7c9f45', litter: ['#f0c4d2', '#f7dde5'], fall: ['#f6cfdb', 60, .32] },
+    w: { roofs: WT.roofs, flats: WT.flats, road: WT.road, cross: WT.cross, walk: WT.walk, curb: WT.curb, ground: WT.ground, stone: WT.stone, stoneD: WT.stoneD, leaf: WT.leaf, grass: WT.grass, snow: 1, frost: ['#d3dfea', '#c2d0df', '#e6edf5'] }
+  };
+  for (const d of ['old', 'sunset', 'night']) for (const [k, x] of Object.entries(SEASONS)) THEMES[d + '-' + k] = { ...THEMES[d], ...x };
   // ---------- время суток ----------
   // c: доля смены, 0 это 9:00, 1 это 21:00. Солнце идёт с востока (слева) на запад, к вечеру садится, после заката светит луна.
   const DAY = [ // время, цвет и сила солнца, направление, небо сверху, у горизонта, отсвет от земли, сила неба, огни
@@ -198,7 +205,7 @@ const World = (() => {
   function setKinds(th) { // какой цвет каким материалом покрыт
     kinds = { '#4d7391': K.glass, '#42586a': K.glass, '#2d5fa8': K.glass, '#8fc3de': K.glass, '#3b5570': K.glass, '#3f7f94': K.water, '#7fb0bd': K.water, '#bfe0f5': K.water, '#f7efdf': K.paint, '#f4ead6': K.paint, '#fbf5e8': K.paint, '#b98a5e': K.wood, '#a8703f': K.wood, '#8a5a34': K.wood, '#d99c6a': K.wood, '#c98f55': K.wood, '#b5654a': K.tile, '#e9e2d6': K.plaster, '#7a5638': K.wood };
     const set = (c, k) => { for (const x of [].concat(c)) kinds[x] = k; };
-    set(th.walls, K.plaster); set([th.stone, th.stoneD, th.curb], K.plaster); set(th.leaf, K.leaf); set(th.flats, th.snow ? K.snow : K.gravel); set(th.roofs, th.snow ? K.snow : K.tile);
+    set(th.walls, K.plaster); set([th.stone, th.stoneD, th.curb], K.plaster); set(th.leaf, K.leaf); if (th.frost) set(th.frost, K.leaf); if (th.litter) set(th.litter, K.leaf); set(th.flats, th.snow ? K.snow : K.gravel); set(th.roofs, th.snow ? K.snow : K.tile);
     set([th.ground, th.walk], th.snow ? K.snow : K.paving); set(th.stone, K.paving); set(th.grass, th.snow ? K.snow : K.grass); set([th.road, th.cross], K.asphalt); if (th.snow) set(['#fff', '#f4f8ff'], K.snow);
   }
 
@@ -310,8 +317,8 @@ const World = (() => {
   const FIR = (() => { const r = rng(9), p = [], n = [], a = []; for (let k = 0; k < 8; k++) for (let i = 0; i < 15; i++) { const t = i / 15 * 6.283 + k + r() * .3, y = .35 + k * .3, R = (1.15 - k * .135) * r.range(.85, 1.1), w = .13 + .1 * R, c = Math.cos(t), s = Math.sin(t); p.push(0, y + .42, 0, c * R - s * w, y, s * R + c * w, c * R + s * w, y, s * R - c * w); for (let q = 0; q < 3; q++) { n.push(c * .5, .8, s * .5); a.push(q ? 1.1 : .55); } } return { p: new Float32Array(p), n: new Float32Array(n), a: new Float32Array(a) }; })();
   function tree(b, th, r, x, z, s = 1, y = 0) {
     b.add(S.cyl, '#7a5638', x, y, z, .2 * s, 1.7 * s, .2 * s);
-    if (th.snow) { const a = r() * 6; b.add(FIR, r.pick(th.leaf), x, y, z, s * 1.1, s * 1.1, s * 1.1, 0, a); b.add(FIR, '#f4f8ff', x, y + .1 * s, z, s * .82, s * 1.1, s * .82, 0, a + .25); return; }
-    const k = r.range(1.05, 1.35) * s; b.add(S.leaf, th.leaf[2], x, y + 2 * s, z, k * 1.25, k * 1.05, k * 1.25, 0, 0, 0); b.add(r.pick(b.lo ? CROWNS_LO : CROWNS), r.pick(th.leaf), x, y + 2.3 * s, z, k, k, k, 0, r() * 6.28);
+    if (th.snow && !(th.frost && r.chance(.7))) { const a = r() * 6; b.add(FIR, r.pick(th.leaf), x, y, z, s * 1.1, s * 1.1, s * 1.1, 0, a); b.add(FIR, '#f4f8ff', x, y + .1 * s, z, s * .82, s * 1.1, s * .82, 0, a + .25); return; }
+    const k = r.range(1.05, 1.35) * s, lf = th.frost || th.leaf, c = r.pick(lf); b.add(S.leaf, th.frost ? lf[1] : th.litter ? c : lf[2], x, y + 2 * s, z, k * 1.25, k * 1.05, k * 1.25, 0, 0, 0); if (th.litter) for (let i = 0; i < 7; i++) b.box(r.pick(th.litter), x + r.range(-1.2, 1.2) * s, y + .02, z + r.range(-1.2, 1.2) * s, .2, .03, .14); b.add(r.pick(b.lo ? CROWNS_LO : CROWNS), c, x, y + 2.3 * s, z, k, k, k, 0, r() * 6.28);
   }
   function lamp(c, x, z, side) {
     const { b, pools } = c;
@@ -643,7 +650,7 @@ const World = (() => {
       if (k >= 1) { fall = null; stars.visible = false; man.position.set(0, 0, 0); man.rotation.set(0, 0, 0); a1.rotation.set(hang, 0, 0); a2.rotation.set(hang, 0, 0); l1.rotation.set(0, 0, 0); l2.rotation.set(0, 0, 0); body.rotation.set(0, 0, 0); bike.rotation.set(0, 0, 0); }
     }
     root.userData = {
-      paint, wear, shape(f) { man.scale.x = 1 + .42 * f; body.scale.z = 1 + .2 * f; }, // f: полнота
+      paint, wear, shape(f, m = 0) { man.scale.x = 1 + .42 * f + .1 * m; body.scale.z = 1 + .2 * f; for (const a of [a1, a2]) { a.scale.set(1 + .45 * m, 1 + .45 * m, 1); a.position.x = Math.sign(a.position.x) * (.48 + .05 * m); } }, // f: полнота, m: сила, от неё шире плечи и руки
       fall(kind, side = 1, T0 = 1.9) { fall = { kind, side: side < 0 ? -1 : 1, t: 0, T: T0 }; }, get down() { return fall ? fall.t / fall.T : 0; }, reset() { if (fall) { fall.t = 99; crash(0); } },
       pose(dt, speed, carrying, lean, t, act) { // act: 'fix' чинит на обочине, число от -1 до 1: замах плечом
         if (fall) { root.rotation.z = 0; crash(dt); return; }

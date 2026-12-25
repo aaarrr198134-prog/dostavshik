@@ -67,5 +67,10 @@ const People = (() => {
   }
   // Мелкие вещи с цветом в вершинах
   function prop(name) { const m = D[name]; if (!m.g) { const b = m.buf = b64(m.bin), g = m.g = new T.BufferGeometry(); m.bin = null; g.setAttribute('position', new T.BufferAttribute(Float32Array.from(new Int16Array(b, m.p, m.n * 3), x => x / 8000), 3)); g.setAttribute('normal', new T.BufferAttribute(new Int8Array(b, m.nr, m.n * 3), 3, true)); const c = new Uint8Array(b, m.c, m.n * 3); g.setAttribute('color', new T.BufferAttribute(Float32Array.from(c, x => Math.pow(x / 255, 2.2)), 3)); g.setIndex(new T.BufferAttribute(new Uint16Array(b, m.ix, m.t), 1)); } return m.g; }
-  return { load, make, mats, prop, D, geo };
+  // Сила k от 0 до 1: плечи, руки и грудь становятся крупнее. Сдвигаем вершины вдоль нормалей
+  function bulk(name, p, k) {
+    const add = D[name].bones.map(n => /^arm/.test(n) ? .021 : /^fore/.test(n) ? .011 : /^clav/.test(n) ? .02 : n == 'chest' ? .014 : 0);
+    for (const s of ['suit', 'skin']) { const g = p.parts[s]?.geometry; if (!g) continue; const { position: a, normal: n, skinIndex: b, skinWeight: w } = g.attributes; for (let i = 0; i < a.count; i++) { let d = 0; for (let j = 0; j < 4; j++) d += add[b.array[i * 4 + j]] * w.array[i * 4 + j] / 255; if (d) { d *= k; a.setXYZ(i, a.getX(i) + n.getX(i) * d, a.getY(i) + n.getY(i) * d, a.getZ(i) + n.getZ(i) * d); } } }
+  }
+  return { load, make, mats, prop, D, geo, bulk };
 })();
