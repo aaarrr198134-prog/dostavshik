@@ -114,6 +114,7 @@ const Comic = (() => {
   };
 
   // cap: слова рассказчика, at: 'b' снизу, иначе сверху; say: реплики [текст, x%, y%, хвостик u вверх, r вниз]
+  const canSea = s => s.goal.s >= s.goal.need && (s.goal.day > 0 || s.story.includes('new') && s.story.includes('push'));
   const CH = [
     { id: 'intro', name: 'Начало', when: 'Как всё началось', open: () => true, shots: [
       { a: 'desk', cap: '{n} много лет просидел в офисе. Отчёты, созвоны, снова отчёты.' }, { a: 'donut', cap: 'Спорт остался в прошлом, а пончики были всегда рядом. Рубашка сходилась всё хуже.', at: 'b' }, { a: 'fired', cap: 'Вещи поместились в одну коробку.', at: 'b', say: [['{n}, мы тебя сокращаем', 68, 5, 'r']] },
@@ -127,7 +128,7 @@ const Comic = (() => {
     { id: 'race', name: 'Наперегонки', when: 'Ноги: 7 уровень', open: s => s.hero.legs >= 7 && s.story.includes('new'), shots: [{ a: 'race', cap: 'Когда-то он задыхался на первом подъёме, а теперь они ехали колесо в колесо.', at: 'b', say: [['Догоняй!', 56, 6, 'r']] }] },
     { id: 'push', name: 'Отпор', when: 'Сила и Реакция: 7 уровень', open: s => s.hero.power >= 7 && s.hero.react >= 7 && s.story.includes('new'), shots: [{ a: 'gym', cap: 'Ниндзя из чужой доставки ронял его столько раз, что он сбился со счёта. Поэтому гантели становились всё тяжелее.', at: 'b' }, { a: 'nin', cap: 'И однажды, когда сзади снова зашуршали чужие колёса, он не стал тормозить.', at: 'b', say: [['Опять ты?', 66, 6, 'r']] }, { a: 'shove', cap: 'Теперь на асфальте лежал ниндзя.', at: 'b' }] },
     { id: 'legend', name: 'Легенда города', when: 'Ноги и Сила: 9 уровень', open: s => s.hero.legs >= 9 && s.hero.power >= 9 && s.story.includes('push'), shots: [{ a: 'legend', cap: 'Теперь новички спрашивали дорогу у него. В витрине {n} видел человека, которым хотел стать под тем дождём.', at: 'b' }, { a: 'end', cap: 'Город ждал их обоих.', at: 'b', say: [['Последний заказ на сегодня, и гулять?', 60, 5, 'r']] }] },
-    { id: 'sea', name: 'На море', when: 'Когда копилка на мотоцикл наполнится', open: s => s.goal.s >= s.goal.need, shots: [{ a: 'keys', cap: 'Копилку разбили утром, а к обеду у него были ключи.', at: 'b' }, { a: 'coast', cap: 'Аня надела шлем, обняла его покрепче, и город остался позади.', at: 'b', say: [['Быстрее!', 22, 6, 'r']] }, { a: 'sea', cap: 'Когда-то он шёл домой под дождём с коробкой в руках. А теперь слушал, как шумит море.', at: 'b', say: [['Останемся до завтра?', 64, 6, 'r']] }] }
+    { id: 'sea', name: 'На море', when: 'Знакомство с Аней, глава «Отпор» и полная копилка', open: canSea, shots: [{ a: 'keys', cap: 'Копилку разбили утром, а к обеду у него были ключи.', at: 'b' }, { a: 'coast', cap: 'Аня надела шлем, обняла его покрепче, и город остался позади.', at: 'b', say: [['Быстрее!', 22, 6, 'r']] }, { a: 'sea', cap: 'Когда-то он шёл домой под дождём с коробкой в руках. А теперь слушал, как шумит море.', at: 'b', say: [['Останемся до завтра?', 64, 6, 'r']] }] }
   ];
   const EVE = { gym: [{ a: 'gym', cap: 'Железо тяжёлое, зато завтра будет легче.', at: 'b' }], pool: [{ a: 'pool', cap: 'Пара дорожек туда и обратно, и голова наконец пустая.', at: 'b' }], console: [{ a: 'console', cap: 'Ещё один уровень, и спать. Ну, может быть, два.', at: 'b' }], bar: [{ a: 'bar', cap: '«За друзей и за заказы на первом этаже!»', at: 'b' }] };
 
@@ -141,11 +142,12 @@ const Comic = (() => {
     [...box0.querySelectorAll('.cm-pan')].forEach((e, j) => { e.hidden = pg[0] + j > cur.i; e.classList.toggle('now', pg[0] + j == cur.i); }); const t = [...(h.say || []).map(s => s[0]), h.cap || ''].join(' ').replaceAll('{n}', who()); cur.t = 0; cur.d = 2.4 + t.length * .055; Sound.rain(!!h.wet); cur.tell(t, cur.i, S.length, h);
   }
   return {
-    CH, EVE, SC, art, DEFS, jar: k => `<svg viewBox="-84 -176 168 184" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${jar(k)}</svg>`, get on() { return !!cur; }, init(el, f, n) { box0 = el; look = f; who = n; }, isEve: id => !!EVE[id],
+    canSea, CH, EVE, SC, art, DEFS, jar: k => `<svg viewBox="-84 -176 168 184" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${jar(k)}</svg>`, get on() { return !!cur; }, init(el, f, n) { box0 = el; look = f; who = n; }, isEve: id => !!EVE[id],
     play(id, tell, done) { cur = { shots: EVE[id] || CH.find(c => c.id == id).shots, i: 0, tell, done }; cur.pages = pages(cur.shots.length); show(); },
     next() { if (!cur) return; if (++cur.i >= cur.shots.length) this.stop(); else show(); },
     tick(dt) { if (cur && cur.i < cur.shots.length - 1 && (cur.t += dt) > cur.d) this.next(); }, // последний кадр ждёт читателя
     fit() { if (cur) { cur.pages = pages(cur.shots.length); cur.pg = null; show(); } },
+    cancel() { cur = null; box0.innerHTML = ''; Sound.rain(false); },
     stop() { if (!cur) return; const d = cur.done; cur = null; box0.innerHTML = ''; Sound.rain(false); d(); }
   };
 })();

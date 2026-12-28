@@ -22,22 +22,60 @@ const Account = (() => {
   // ---------- Firebase ----------
   const TEXT = { EMAIL_EXISTS: 'Такой ник уже занят', EMAIL_NOT_FOUND: 'Неверный ник или пароль', INVALID_PASSWORD: 'Неверный ник или пароль', INVALID_LOGIN_CREDENTIALS: 'Неверный ник или пароль', WEAK_PASSWORD: 'Пароль: не короче 6 знаков', TOO_MANY_ATTEMPTS_TRY_LATER: 'Слишком много попыток. Подожди пару минут', USER_DISABLED: 'Этот аккаунт отключён' };
   async function call(url, body, opt = {}) {
-    let r; try { r = await fetch(url, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', ...opt.headers }, body: body && JSON.stringify(body), ...(opt.method ? { method: opt.method } : {}) }); } catch (e) { fail('Нет связи с сервером. Проверь интернет'); }
-    const j = await r.json().catch(() => null); if (r.status == 404 && opt.none) return null; if (!r.ok) fail(TEXT[String((Array.isArray(j) ? j[0] : j)?.error?.message || '').split(' ')[0]] || 'Сервер не ответил. Попробуй ещё раз'); return j;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    try {
+      const r = await fetch(url, { signal: controller.signal, method: opt.method || (body ? 'POST' : 'GET'),
+        headers: { 'Content-Type': 'application/json', ...opt.headers }, body: body && JSON.stringify(body) });
+      const j = await r.json().catch(() => null);
+      if (r.status == 404 && opt.none) return null;
+      if (!r.ok || !j) {
+        const err = (Array.isArray(j) ? j[0] : j)?.error;
+        const problem = new Error(TEXT[String(err?.message || '').split(' ')[0]] || 'Сервер не ответил. Попробуй ещё раз');
+        problem.conflict = r.status == 409 || ['FAILED_PRECONDITION', 'ALREADY_EXISTS', 'ABORTED'].includes(err?.status);
+        throw problem;
+      }
+      return j;
+    } catch (e) {
+      if (e.name === 'AbortError' || e instanceof TypeError) fail('Нет связи с сервером. Проверь интернет');
+      throw e;
+    } finally { clearTimeout(timeout); }
   }
   const mail = name => 'u' + hex(new TextEncoder().encode(low(name))) + '@player.invalid', idp = 'https://identitytoolkit.googleapis.com/v1/accounts:';
-  const store = () => `https://firestore.googleapis.com/v1/projects/${FB.project}/databases/(default)/documents`;
+  const path = () => `projects/${FB.project}/databases/(default)/documents`;
+  const store = () => 'https://firestore.googleapis.com/v1/' + path();
   const seat = (j, name) => keep({ fb: 1, id: j.localId, name, t: j.idToken, r: j.refreshToken, e: Date.now() + j.expiresIn * 1000 });
   async function auth() { // свежий пропуск к данным
-    if (me.e - Date.now() < 90000) { const j = await call('https://securetoken.googleapis.com/v1/token?key=' + FB.key, { grant_type: 'refresh_token', refresh_token: me.r }); keep({ ...me, t: j.id_token, r: j.refresh_token, e: Date.now() + j.expires_in * 1000 }); } return { headers: { Authorization: 'Bearer ' + me.t } };
+    const player = me;
+    if (player.e - Date.now() < 90000) {
+      const j = await call('https://securetoken.googleapis.com/v1/token?key=' + FB.key, { grant_type: 'refresh_token', refresh_token: player.r });
+      if (player !== me) fail('Игрок сменился');
+      keep({ ...player, t: j.id_token, r: j.refresh_token, e: Date.now() + j.expires_in * 1000 });
+    }
+    return { headers: { Authorization: 'Bearer ' + me.t } };
   }
   const S = v => ({ stringValue: String(v) }), N = v => ({ integerValue: String(Math.round(v)) });
   const cloud = {
     async up(name, pass) { const j = await call(idp + 'signUp?key=' + FB.key, { email: mail(name), password: pass, returnSecureToken: true }); return seat(j, name.trim()); },
     async in(name, pass) { const j = await call(idp + 'signInWithPassword?key=' + FB.key, { email: mail(name), password: pass, returnSecureToken: true }); return seat(j, name.trim()); },
-    async load() { const d = await call(store() + '/saves/' + me.id, null, { ...await auth(), none: true }); return d?.fields?.json?.stringValue || null; },
-    async save(json, at) { await call(store() + '/saves/' + me.id, { fields: { json: S(json), at: N(at) } }, { ...await auth(), method: 'PATCH' }); },
-    async score(r) { await call(store() + '/scores/' + me.id, { fields: { name: S(r.name), total: N(r.total), done: N(r.done), best: N(r.best), at: N(r.at) } }, { ...await auth(), method: 'PATCH' }); },
+    async load() {
+      const d = await call(store() + '/saves/' + me.id, null, { ...await auth(), none: true });
+      if (!d) return { json: null, version: null };
+      if (!d.updateTime || !d.fields?.json?.stringValue) fail('Не удалось прочитать сохранение');
+      return { json: d.fields.json.stringValue, version: d.updateTime };
+    },
+    async save(json, at, version, score) {
+      // Сервер сверяет прочитанную версию и применяет обе записи одной операцией.
+      const id = me.id, currentDocument = version ? { updateTime: version } : { exists: false };
+      const writes = [{ currentDocument, update: { name: path() + '/saves/' + id, fields: { json: S(json), at: N(at) } } }];
+      if (score) writes.push({ update: { name: path() + '/scores/' + id, fields: {
+        name: S(score.name), total: N(score.total), done: N(score.done), best: N(score.best), at: N(at)
+      } } });
+      const data = await call(store() + ':commit', { writes }, await auth());
+      const next = data.writeResults?.[0]?.updateTime;
+      if (!next) fail('Нет подтверждения записи');
+      return next;
+    },
     async players() { const l = await call(store() + ':runQuery', { structuredQuery: { from: [{ collectionId: 'scores' }], orderBy: [{ field: { fieldPath: 'total' }, direction: 'DESCENDING' }], limit: 20 } }, await auth()); return l.filter(x => x.document).map(({ document: d }) => ({ me: d.name.endsWith('/' + me.id), name: d.fields.name?.stringValue, total: +d.fields.total?.integerValue || 0, done: +d.fields.done?.integerValue || 0 })); }
   };
   const P = FB ? cloud : local;

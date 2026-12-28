@@ -1,8 +1,8 @@
 // День курьера: часы смены, база, телефон с заказами, самочувствие, вечер.
 const Day = g => {
   const { $, rub, mmss, clamp, pick, esc } = g, LEN = 600, D = () => g.save.d; // смена длится 600 секунд, это время с 9:00 до 21:00
-  // Календарь: в году 40 дней, по 10 на каждое время года. Начинаем осенью, как в комиксе. k: приставка темы города, wet: как часто идёт дождь
-  const SEASON = 10, SEAS = [
+  // Календарь: в году 20 дней, по 5 на каждое время года. Начинаем осенью, как в комиксе. k: приставка темы города, wet: как часто идёт дождь
+  const SEASON = 5, SEAS = [
     { k: 'a', n: 'Осень', g: 'осени', wet: .42, hi: 'Наступила осень. Дожди будут чаще' }, { k: 'w', n: 'Зима', g: 'зимы', wet: 0, hi: 'Наступила зима. На лужах лёд, тёплая одежда бережёт силы' },
     { k: 's', n: 'Весна', g: 'весны', wet: .32, hi: 'Пришла весна. Снег растаял, деревья цветут' }, { k: '', n: 'Лето', g: 'лета', wet: .2, hi: 'Наступило лето. Сухо и тепло' }], YEAR = SEASON * SEAS.length;
   const cal = (n = D().n) => ({ y: Math.floor((n - 1) / YEAR) + 1, s: SEAS[Math.floor((n - 1) % YEAR / SEASON)], d: (n - 1) % SEASON + 1 }), date = () => { const c = cal(); return `${c.d} день ${c.s.g}, год ${c.y}`; };
@@ -39,19 +39,39 @@ const Day = g => {
   // ---------- база ----------
   const state = () => ({ act: act?.k || 'wait', k: act ? act.p : 0, clock: D().clock / LEN, news: inbox.length, fat: 1 - g.fit(), str: g.might(), look: g.look(), top: g.look().top, hp: g.save.hp, bike: g.save.bike, psy: D().psy, anya: palIn() });
   function enter(morning) {
-    act = null; view = null; inbox = []; bored = 0; wait = morning ? 4 : 3 + Math.random() * 3; tab = 'in'; endT = 0; note = ''; if (D().eve) return evening(); if (D().psy <= 0) return evening(true); if (over()) return evening();
+    act = null; view = null; inbox = []; bored = 0; wait = morning ? 4 : 3 + Math.random() * 3; tab = 'in'; endT = 0; note = ''; if (D().eve) return evening(); if (D().burn || D().psy <= 0) return evening(true); if (over()) return evening();
+    if (D().meal) {
+      const f = FOOD.find(x => x.k == D().meal.id);
+      if (f) act = { ...f, k: 'eat', food: 1, id: f.k, p: D().meal.p };
+    }
     if (morning) { pal = Math.random() < .5; palT = 0; } anya(true); g.mode = 'base'; $('splat').classList.remove('on'); if (!Story.on) Story.live(Story.hub(state)); g.go('base'); const c = cal(); if (morning) say(c.d > 1 ? `Доброе утро! ${date()}` : c.s == SEAS[0] ? `Начался ${c.y}-й год. ${c.s.hi}` : c.s.hi, 6); ui(true);
     if (!g.save.seen.day) { g.save.seen.day = 1; $('rules').hidden = false; }
   }
-  function stopAct() { if (!act) return; if (act.food) give(1 - act.p); if (act.k == 'box' || act.psy) g.keep(); act = null; ui(true); }
+  // Деньги резервируем при покупке. При остановке оплачена только съеденная часть.
+  function stopAct() {
+    if (!act) return;
+    if (act.food) {
+      const refund = act.c - Math.ceil(act.c * act.p - 1e-8);
+      g.save.money += refund; g.save.st.spent -= refund;
+      delete D().meal;
+    }
+    const changed = act.k != 'rest';
+    act = null; if (changed) g.store(); ui(true);
+  }
   function give(q) { if (act.fix) { const to = Math.min(act.fix, Math.floor((act.p + q + .001) * act.fix)), n = Math.min(to - act.did, Math.floor(g.save.money / 2)); if (n > 0) { act.did += n; g.save.money -= n * 2; g.save.st.spent += n * 2; g.save.hp = Math.min(100, Math.round(g.save.hp) + n); } } if (act.sta) add('sta', act.sta * q); if (act.psy) add('psy', act.psy * q); }
   function begin(o, k, food) { stopAct(); noteT = 0; act = { ...o, k, food, p: 0 }; ui(true); }
   function tick(dt) {
-    if (held()) return; const d = D(), real = dt; if (act?.min) dt *= Math.max(1, act.min / 1.2 / act.t); // за едой, делами и ремонтом часы бегут быстрее
+    if (held()) return; const d = D(), real = dt;
+    if (d.psy <= 0) return evening(true);
+    const scale = act?.min ? Math.max(1, act.min / 1.2 / act.t) : 1;
+    dt = Math.min(LEN - d.clock, dt * scale); // за едой, делами и ремонтом часы бегут быстрее
     d.clock = Math.min(LEN, d.clock + dt); age(dt); if (act) bored = 0; else { /* без дела настроение падает в три с лишним раза быстрее */ bored += real; add('psy', -.075 * dt); } for (const k in cool) cool[k] -= dt; if (noteT > 0) noteT -= real; anya();
     if (act?.k == 'rest') { add('sta', 1.5 * dt); add('psy', .15 * dt); if (d.sta >= top('sta') - .1) { stopAct(); say('Отдых больше не поможет: усталость копится до вечера'); } }
-    else if (act) { const q = Math.min(1 - act.p, real / act.t); give(q); act.p += q; if (act.p >= .999) { const a = act; act = null; if (a.m) { g.save.money += a.m; d.m += a.m; } if (a.fix) { say(`Готово: ${g.rideName()} цел на ${Math.round(g.save.hp)}%`); Sound.buy(); } else if (!a.food) { cool[a.k] = 110; if (a.k == 'talk') { g.save.st.talk++; g.dress(); } say(`${a.n}: готово. ${cap(eff(a))}`); } else say(`Вкусно! ${cap(eff(a))}`); Sound.coin(2); g.store(); } }
-    if (d.clock >= LEN) { if (!endT) { inbox = []; view = null; $('phone').hidden = true; say('21:00. Смена закончилась', 9); Sound.bell(); } if ((endT += real) > 2) evening(); }
+    else if (act) { const q = Math.min(1 - act.p, dt / scale / act.t); give(q); act.p += q;
+      if (act.food) d.meal = { id: act.id, p: act.p };
+      if (act.p >= .999999) { const a = act; act = null; if (a.food) delete d.meal; if (a.m) { g.save.money += a.m; d.m += a.m; } if (a.fix) { say(`Готово: ${g.rideName()} цел на ${Math.round(g.save.hp)}%`); Sound.buy(); } else if (!a.food) { cool[a.k] = 110; if (a.k == 'talk') { g.save.st.talk++; g.dress(); } say(`${a.n}: готово. ${cap(eff(a))}`); } else say(`Вкусно! ${cap(eff(a))}`); Sound.coin(2); g.store(); } }
+    if (d.psy <= 0) return evening(true);
+    if (d.clock >= LEN) { if (!endT) { if (act) stopAct(); inbox = []; view = null; $('phone').hidden = true; say('21:00. Смена закончилась', 9); Sound.bell(); } if ((endT += real) > 2) evening(); }
     else { for (const m of [...inbox]) if ((m.t -= dt) <= 0) { inbox.splice(inbox.indexOf(m), 1); if (view == m) view = null; say(`Заказ «${m.o.who}» забрал другой курьер`); draw(); } if (inbox.length < 3 && (wait -= dt) <= 0) arrive(); }
     ui();
   }
@@ -65,8 +85,13 @@ const Day = g => {
   const district = n => dress(D().clock / LEN > .84 || D().eve ? 'night' : snowy() ? ['winter', 'old', 'sunset'][n % 3] : n % 2 ? 'sunset' : 'old');
   const dusk = () => { const c = D().clock / LEN, k = Math.max(0, Math.min(1, (c - .6) / .2)), n = Math.max(0, Math.min(1, (c - .78) / .1)); return `<rect width="120" height="84" fill="#ff8a4a" opacity="${(.32 * k * (1 - n)).toFixed(2)}"/><rect width="120" height="84" fill="#141a4a" opacity="${(.58 * n).toFixed(2)}"/>`; }; // на картинке заказа тоже видно время
   const status = () => noteT > 0 ? note : act ? act.k == 'rest' ? g.nick() + ' отдыхает на диване' : act.food ? `${act.n}: ${g.nick()} ест` : act.n : g.ready() ? 'Копилка полная! Аня ждёт поездку на море' : inbox.length ? 'Пришёл заказ. Открой телефон' : D().sta < 30 ? 'Сил мало. Поешь или отдохни' : D().psy < 30 ? 'На душе тяжело. Помогут отдых и полезные дела' : bored > 9 ? 'Без дела скучно, психика падает быстрее' : 'Ждём новый заказ';
+  const canTake = () => D().sta >= 8 && D().psy > 0 && !D().burn && !over();
   function ui(force) {
     const d = D(), s = Math.floor(d.clock); g.put('bd', 'День ' + d.n); g.put('bse', `${cal().s.n}, год ${cal().y}`); g.put('bt', hm()); g.fill('bp', d.clock / LEN); g.put('bm', rub(g.save.money)); g.put('bs', status()); bars('b'); const work = act && act.k != 'rest'; $('ba').parentNode.hidden = !work; if (work) g.fill('ba', act.p); const n = String(inbox.length || ''); g.put('bn', n); $('bn').hidden = !n; $('brest').classList.toggle('on', act?.k == 'rest');
+    if (view && tab == 'in' && !$('phone').hidden) {
+      const yes = $('pc').querySelector('[data-pyes]');
+      if (yes && yes.disabled === canTake()) { yes.disabled = !canTake(); $('weak').hidden = !yes.disabled; }
+    }
     if (s != sec || force) { sec = s; if (!$('phone').hidden) { $('pt').textContent = hm(); if (force) draw(); else for (const m of inbox) { const e = document.querySelector(`[data-left="${m.id}"]`); if (e) e.textContent = mmss(m.t); } } }
   }
   function bars(p) { const d = D(); g.fill(p + 'sta', Math.min(1, d.sta / MAX())); g.fill(p + 'psy', d.psy / 100); for (const k of ['sta', 'psy']) { const e = $(p + k).parentNode, c = Math.round(top(k) / full(k) * 100) + '%'; if (e.dataset.c != c) { e.dataset.c = c; e.style.setProperty('--cap', c); } e.classList.toggle('bad', d[k] < 30); } if (p == 'b') { g.put('bstan', Math.round(d.sta) + ' / ' + lim('sta')); g.put('bpsyn', Math.round(d.psy) + ' / ' + lim('psy')); } }
@@ -75,8 +100,8 @@ const Day = g => {
   function phone(open) { $('phone').hidden = !open; if (open) { document.querySelector('[data-pt=me]').textContent = g.nick(); tab = 'in'; view = null; $('pt').textContent = hm(); draw(); } }
   function draw() {
     document.querySelectorAll('[data-pt]').forEach(e => e.setAttribute('aria-pressed', e.dataset.pt == tab)); let h = ''; const T0 = World.THEMES, d = D();
-    if (tab == 'in' && view) { const o = view.o, weak = d.sta < 8;
-      h = `<button class="link pb" data-pv="0">Все заказы</button><div class="ppic"><svg viewBox="0 0 120 84" preserveAspectRatio="xMidYMid slice">${g.scn(o.theme)}${dusk()}</svg><span>${o.kind}</span>${o.rain ? '<span class="wet">Дождь</span>' : ''}</div><h3>${o.who}</h3><p>Везём: ${o.what}.</p><dl><dt>Куда</dt><dd>${g.addr(o)}</dd><dt>Район</dt><dd>${T0[o.theme].name}</dd><dt>Ехать</dt><dd>${o.n * 45} м</dd><dt>Довезти за</dt><dd>${mmss(o.limit)}</dd><dt>Оплата</dt><dd>${rub(o.pay)}</dd><dt>Чаевые</dt><dd class="t">до ${rub(o.tip)}</dd></dl>${weak ? '<p class="warnp">Нет сил ехать. Поешь или отдохни на диване.</p>' : ''}<div class="pact"><button class="buy" data-pno="${view.id}">Отказаться</button><button class="buy y" data-pyes="${view.id}" ${weak ? 'disabled' : ''}>Принять</button></div><p class="pleft">Ответить за <b data-left="${view.id}">${mmss(view.t)}</b></p>`; }
+    if (tab == 'in' && view) { const o = view.o, weak = !canTake();
+      h = `<button class="link pb" data-pv="0">Все заказы</button><div class="ppic"><svg viewBox="0 0 120 84" preserveAspectRatio="xMidYMid slice">${g.scn(o.theme)}${dusk()}</svg><span>${o.kind}</span>${o.rain ? '<span class="wet">Дождь</span>' : ''}</div><h3>${o.who}</h3><p>Везём: ${o.what}.</p><dl><dt>Куда</dt><dd>${g.addr(o)}</dd><dt>Район</dt><dd>${T0[o.theme].name}</dd><dt>Ехать</dt><dd>${o.n * 45} м</dd><dt>Довезти за</dt><dd>${mmss(o.limit)}</dd><dt>Оплата</dt><dd>${rub(o.pay)}</dd><dt>Чаевые</dt><dd class="t">до ${rub(o.tip)}</dd></dl><p id="weak" class="warnp" ${weak ? '' : 'hidden'}>Нет сил ехать. Поешь или отдохни на диване.</p><div class="pact"><button class="buy" data-pno="${view.id}">Отказаться</button><button class="buy y" data-pyes="${view.id}" ${weak ? 'disabled' : ''}>Принять</button></div><p class="pleft">Ответить за <b data-left="${view.id}">${mmss(view.t)}</b></p>`; }
     else if (tab == 'in') h = inbox.length ? inbox.map(m => `<button class="msg" data-pv="${m.id}"><span class="dot ${m.seen ? '' : 'new'}"></span><span><b>Новый заказ: ${m.o.who}</b><small>${m.o.kind}, ${m.o.n * 45} м${m.o.rain ? ', дождь' : ''}</small></span><span class="pr"><b>${rub(m.o.pay)}</b><small data-left="${m.id}">${mmss(m.t)}</small></span></button>`).join('') : `<div class="none">${svg('M4 13h4l2 3h4l2-3h4M4 13l3-8h10l3 8v6H4z')}<p>Пока тихо. Новый заказ придёт с минуты на минуту.</p></div>`;
     else if (tab == 'task') h = '<p>За выполненное задание починят транспорт бесплатно.</p>' + g.tasks();
     else h = `<div class="vit"><span>Стамина</span><b>${Math.round(d.sta)} из ${lim('sta')}</b><div class="bar" style="--cap:${top('sta') / MAX() * 100}%"><i style="transform:scaleX(${Math.min(1, d.sta / MAX())})"></i></div><p>Тратится в дороге, на рывках быстрее. Мало стамины: ход медленнее, рывок копится дольше, а на душе тяжелее.</p></div><div class="vit"><span>Психологическое здоровье</span><b>${Math.round(d.psy)} из ${lim('psy')}</b><div class="bar psy" style="--cap:${top('psy')}%"><i style="transform:scaleX(${d.psy / 100})"></i></div><p>Падает от столкновений, опозданий и усталости. Ниже 30 чаевые меньше на треть, а на нуле ${esc(g.nick())} уходит домой.</p></div><p>Обе шкалы убывают весь день, а без дела психика падает быстрее. Заштрихованное уже не восстановить: усталость копится до вечера, её снимает только сон.</p><dl><dt>Заказов сегодня</dt><dd>${d.o}</dd><dt>Вовремя</dt><dd>${d.ok}</dd><dt>Заработано сегодня</dt><dd>${rub(d.m)}</dd></dl>`;
@@ -84,12 +109,15 @@ const Day = g => {
   }
   function menu(kind) { // еда или полезные дела
     $('pick').hidden = false; $('kh').textContent = kind == 'food' ? 'Поесть' : 'Полезное дело'; $('kc').textContent = rub(g.save.money);
-    $('kl').innerHTML = kind == 'food' ? FOOD.map(f => `<button data-food="${f.k}" ${g.save.money < f.c ? 'disabled' : ''}><span>${f.n}<small>${cap(eff(f))}</small></span><b>${rub(f.c)}<small>${f.min} мин</small></b></button>`).join('') : DEEDS.map(f => { const shy = f.k == 'talk' && !met(), away = f.k == 'talk' && !palIn(), c = cool[f.k] > 0 || away || shy; return `<button data-deed="${f.k}" ${c ? 'disabled' : ''}><span>${shy ? 'Заговорить с той девушкой' : f.n}<small>${shy ? 'Пока стесняется. Сначала Ноги и Выносливость до 5 уровня' : away ? 'Сейчас она на заказе, загляни попозже' : c ? 'Уже сделано, загляни попозже' : f.d}</small></span><b>${c ? '' : cap(eff(f)).replace(/, /g, '<br>') + `<small>${f.min} мин</small>`}</b></button>`; }).join('');
+    $('kl').innerHTML = kind == 'food' ? FOOD.map(f => `<button data-food="${f.k}" ${g.save.money < f.c ? 'disabled' : ''}><span>${f.n}<small>${cap(eff(f))}</small></span><b>${rub(f.c)}<small>${f.min} мин</small></b></button>`).join('') + '<p class="note">Если прервёшь еду, деньги за оставшуюся часть вернутся.</p>' : DEEDS.map(f => { const shy = f.k == 'talk' && !met(), away = f.k == 'talk' && !palIn(), c = cool[f.k] > 0 || away || shy; return `<button data-deed="${f.k}" ${c ? 'disabled' : ''}><span>${shy ? 'Заговорить с той девушкой' : f.n}<small>${shy ? 'Пока стесняется. Сначала Ноги и Выносливость до 5 уровня' : away ? 'Сейчас она на заказе, загляни попозже' : c ? 'Уже сделано, загляни попозже' : f.d}</small></span><b>${c ? '' : cap(eff(f)).replace(/, /g, '<br>') + `<small>${f.min} мин</small>`}</b></button>`; }).join('');
   }
 
   // ---------- вечер ----------
   function evening(burn) {
-    const d = D(), s = g.save; if (act) { act = null; } $('phone').hidden = $('pick').hidden = true; if (burn) d.burn = 1; d.eve = 1; g.mode = 'base'; if (!Story.on) Story.live(Story.hub(state)); g.store(); g.go('eve');
+    const d = D(); if (act) stopAct(); $('phone').hidden = $('pick').hidden = true; if (burn) d.burn = 1; d.eve = 1; g.mode = 'base'; if (!Story.on) Story.live(Story.hub(state)); g.store(); g.go('eve');
+  }
+  function drawEvening() {
+    const d = D(), s = g.save;
     $('eh').textContent = d.burn ? g.nick() + ' выгорел' : `День ${d.n} закончен`; $('ese').textContent = date(); $('ep').textContent = d.burn ? 'Сил радоваться не осталось, и он ушёл со смены раньше. Вечером надо отдохнуть как следует.' : 'Смена закончилась в 21:00.';
     $('es').innerHTML = [[d.o, 'заказов'], [d.ok, 'вовремя'], [rub(d.m), 'заработано'], [Math.round(d.psy), 'психика']].map(([a, b]) => `<div><b>${a}</b>${b}</div>`).join('');
     $('el').innerHTML = EVE.map(e => { const no = s.money < e.c; return `<button data-eve="${e.k}" ${no ? 'disabled' : ''}>${svg(e.i)}<span>${e.n}<small>${e.d}</small><small class="ef">Психика +${e.psy}${e.up ? `, растёт ${e.up}` : ''}${e.form && d.form < 30 ? `, предел стамины +${e.form}` : ''}${e.next ? `, стамина утром ${e.next > 0 ? '+' : '−'}${Math.abs(e.next)}` : ''}</small></span><b>${e.c ? rub(e.c) : 'Бесплатно'}</b></button>`; }).join('');
@@ -101,23 +129,24 @@ const Day = g => {
 
   // ---------- влияние на поездку ----------
   const api = {
-    LEN, hm, theme, district, cal, date, wet: () => cal().s.wet, enter, tick, bars, phone, get over() { return over(); }, get inbox() { return inbox; }, arrive,
+    reset() { act = view = null; inbox = []; cool = {}; bored = palT = endT = noteT = 0; sec = -1; },
+    LEN, hm, theme, district, cal, date, drawEvening, wet: () => cal().s.wet, enter, tick, bars, phone, get over() { return over(); }, get inbox() { return inbox; }, arrive,
     get left() { return LEN - D().clock; },
     spend(min) { const d = D(); d.clock = Math.min(LEN, d.clock + min / 1.2); age(min / 1.2); if (g.mode == 'base') ui(true); }, // время уходит сразу
     fix(n, min) { if (n > 0) begin({ n: `${g.nick()} чинит ${g.rideName()}`, fix: n, did: 0, min, t: 4 + min / 12 }, 'fix'); },
     pace: () => D().sta < 30 ? .74 + .26 * D().sta / 30 : 1, breath: () => D().sta < 30 ? .25 + .75 * D().sta / 30 : 1, daze: () => D().psy < 30 ? 1.5 : 1, tips: () => D().psy < 30 ? .65 : 1, gray: () => D().psy < 30 ? .65 * (1 - D().psy / 30) : 0, get tired() { return D().sta <= 0; },
     tire(v) { if (g.mode == 'ride') add('sta', -v); }, // падение отнимает силы
-    mind(v) { const was = D().psy; add('psy', v); return was > 0 && D().psy <= 0; },
+    mind(v) { const was = D().psy; add('psy', v); if (g.mode == 'ride' && D().psy <= 0) D().burn = 1; return was > 0 && D().psy <= 0; },
     ride(dt, fast, boost, carry) { // время и силы в дороге; true, когда смена только что закончилась
-      const d = D(), was = d.clock; d.clock = Math.min(LEN, d.clock + dt); add('psy', -.028 * dt); if (fast) { const b = g.save.bike; add('sta', -dt * (.28 + (boost ? 1.5 : 0) + (carry ? 1.1 : 0)) * (b == 'old' ? 1.15 : b == 'e' ? .6 : 1) * (1 - g.save.hero.stam * .05) * (1 - g.gear().sta) * (snowy() || d.clock > LEN * .75 ? 1 - g.gear().warm : 1)); } if (fast && d.sta < 15) add('psy', -.12 * dt); return was < LEN && d.clock >= LEN;
+      const d = D(), was = d.clock; d.clock = Math.min(LEN, d.clock + dt); add('psy', -.028 * dt); if (fast) { const b = g.save.bike; add('sta', -dt * (.28 + (boost ? 1.5 : 0) + (carry ? 1.1 : 0)) * (b == 'old' ? 1.15 : b == 'e' ? .6 : 1) * (1 - g.save.hero.stam * .05) * (1 - g.gear().sta) * (snowy() || d.clock > LEN * .75 ? 1 - g.gear().warm : 1)); } if (fast && d.sta < 15) add('psy', -.12 * dt); if (d.psy <= 0) d.burn = 1; return was < LEN && d.clock >= LEN;
     },
-    done(ok, clean, rain) { const d = D(); d.o++; d.ok += +ok; add('psy', (ok ? 3 : -7) + (clean ? 2 : 0) - 4 - (rain ? 2 : 0) - g.gear().torn * 2); },
+    done(ok, clean, rain) { const d = D(); d.o++; d.ok += +ok; add('psy', (ok ? 3 : -7) + (clean ? 2 : 0) - 4 - (rain ? 2 : 0) - g.gear().torn * 2); if (d.psy <= 0) d.burn = 1; },
     click(b) { // нажатия на базе; true, если кнопка наша
       const s = b.dataset; if (b.id == 'call') phone(true); else if (b.id == 'px') phone(false); else if (s.pt) { tab = s.pt; view = null; draw(); }
       else if (s.pv) { view = inbox.find(m => m.id == s.pv) || null; if (view) view.seen = 1; draw(); } else if (s.pno) { inbox = inbox.filter(m => m.id != s.pno); view = null; draw(); }
-      else if (s.pyes) { const m = inbox.find(x => x.id == s.pyes); if (!m || D().sta < 8) return true; stopAct(); $('phone').hidden = true; g.store(); g.take(m.o); }
+      else if (s.pyes) { const m = inbox.find(x => x.id == s.pyes); if (!m || !canTake()) return true; stopAct(); $('phone').hidden = true; g.take(m.o); }
       else if (b.id == 'beat') menu('food'); else if (b.id == 'bdeed') menu('deed'); else if (b.id == 'kx') $('pick').hidden = true; else if (b.id == 'brest') act?.k == 'rest' ? stopAct() : begin({ n: 'Отдых', t: 1 }, 'rest');
-      else if (s.food) { const f = FOOD.find(x => x.k == s.food); if (g.save.money < f.c) return true; g.save.money -= f.c; g.save.st.spent += f.c; $('pick').hidden = true; begin(f, 'eat', 1); Sound.buy(); g.store(); }
+      else if (s.food) { const f = FOOD.find(x => x.k == s.food); if (g.save.money < f.c) return true; g.save.money -= f.c; g.save.st.spent += f.c; $('pick').hidden = true; begin({ ...f, id: f.k }, 'eat', 1); D().meal = { id: f.k, p: 0 }; Sound.buy(); g.store(); }
       else if (s.deed) { $('pick').hidden = true; if (!(cool[s.deed] > 0) && (s.deed != 'talk' || met() && palIn())) begin(DEEDS.find(x => x.k == s.deed), s.deed); } else if (s.eve) rest(s.eve); else if (b.id == 'ruleok') $('rules').hidden = true; else return false; return true;
     }
   };
