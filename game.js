@@ -496,8 +496,20 @@ function traffic(L, D, dt, px) {
       if (turn) { const d = (R.x - m.x) * L.dir - m.hl; if (d > 0 && d < 3.2) m.hold = Math.max(m.hold, .25); }
       let v = m.hold > 0 ? 0 : m.v0 * m.k; if (n > 1) { const o = ls[(i + L.dir + n) % n], g = (((o.x - m.x) * L.dir % W) + W) % W - m.hl - o.hl; v = Math.min(v, Math.max(0, o.v + (g - m.gap) * 1.2)); if (g < .4) m.v = Math.min(m.v, o.v);
         if (m.jam < 2) for (const X of STREETS) { const d = (X - m.x) * L.dir, z = m.hl + 1; if (d > z && d < 14 && o.v < 1.5 && g < d + z + .8) v = Math.min(v, Math.sqrt(16 * Math.max(0, d - z - .2))); } } // не загораживаем улицу, если за ней не уместиться
-      if (m.type == 'bus' && L.stop !== undefined) { // автобус подходит к остановке, высаживает и забирает людей
-        const d = (L.stop - m.x) * L.dir; if (m.at) { m.at -= dt; v = 0; if (m.at <= 0) { m.at = 0; m.past = 1; } } else if (!m.past && d > -.4 && d < 13) { v = Math.min(v, Math.sqrt(9 * Math.max(0, d))); if (d < .35 && m.v < 1) { m.at = 2.8; m.v = 0; if (L.q) L.q.board = m; } } if (Math.abs(d) > 13) m.past = 0;
+      if (m.type == 'bus' && L.stop !== undefined) { // Рейс подходит к остановке и забирает пассажиров.
+        const d = (L.stop - m.x) * L.dir;
+        if (m.at) {
+          m.at -= dt; v = 0;
+          if (m.at <= 0) { m.at = 0; m.past = 1; }
+        } else if (!m.past && d > -.4 && d < 13) {
+          v = Math.min(v, Math.sqrt(9 * Math.max(0, d)));
+          if (d < .35 && m.v < 1) {
+            // До конца посадки и текущая, и целевая скорости равны нулю.
+            m.at = 2.8; m.v = v = 0;
+            if (L.q) L.q.board = m;
+          }
+        }
+        if (Math.abs(d) > 13) m.past = 0;
       }
       if (R.let && D + L.u > R.s - 1.5 && D + L.u - R.s < 13) { const d = (L.dir > 0 ? R.let[0] : R.let[1]) - m.x, g = d * L.dir - m.hl; if (g > 0 && g < 9 && (m.jam < 3.5 || R.speed > .8)) v = Math.min(v, Math.sqrt(16 * Math.max(0, g - .3))); }
       for (const n of R.npc) { if (n.claim && n.claim.i * SEG == D && m.jam < 6) { const d = ((L.dir > 0 ? n.claim.lo : n.claim.hi) - m.x) * L.dir - m.hl; if (d > 0 && d < 9) v = Math.min(v, Math.sqrt(16 * Math.max(0, d - .3))); } if (!n.crossed && !n.path && !(n.nj && n.v > 3)) continue; const q = (D + L.u - n.s) * n.dir; if (q > -1.7 && q < (n.nj ? 16 : 6.5)) { const d = (n.x - m.x) * L.dir - m.hl; if (d > -.3 && d < 2.6 + m.v * m.v / 13) v = Math.min(v, Math.sqrt(22 * Math.max(0, d - 1.5))); } } // пропускаем курьеров
@@ -511,14 +523,20 @@ function traffic(L, D, dt, px) {
   }
 }
 
-// ---------- остановки: люди ждут автобус, садятся, на их место приходят новые ----------
+// ---------- остановки: пассажиры подходят к двери со стороны тротуара ----------
 function stops(dt) {
   for (const [, c] of chunks) for (const q of c.stops) {
     const m = q.board; if (m && !m.at) q.board = null;
-    for (const w of q.wait) { const z0 = w.z, zd = -q.u + (q.s < 0 ? 1.15 : -1.15); w.t += dt;
-      if (w.on) { const k = Math.min(1, w.t / .9), x = w.x + (w.door - w.x) * k; w.o.position.set(x, .06 + Math.abs(Math.sin(w.t * 11)) * .06, z0 + (zd - z0) * k); w.o.rotation.y = Math.atan2(-(zd - z0), w.door - w.x + .01); if (k >= 1) { w.on = 0; w.gone = 1; w.t = -rnd(4, 9); w.o.visible = false; } }
+    for (const w of q.wait) { const z0 = w.z; w.t += dt;
+      if (w.on) { const k = clamp(w.t / .9, 0, 1), zd = w.doorZ, x = w.x + (w.door - w.x) * k; w.o.position.set(x, .06 + Math.abs(Math.sin(w.t * 11)) * .06, z0 + (zd - z0) * k); w.o.rotation.y = Math.atan2(-(zd - z0), w.door - w.x + .01); if (k >= 1) { w.on = 0; w.gone = 1; w.t = -rnd(4, 9); w.o.visible = false; } }
       else if (w.gone) { if (w.t > 0) { const k = Math.min(1, w.t / 2.6), x = w.x + q.from * 6 * (1 - k); w.o.visible = true; w.o.position.set(x, .06 + Math.abs(Math.sin(w.t * 9)) * .06, z0); w.o.rotation.y = q.from > 0 ? Math.PI : 0; if (k >= 1) { w.gone = 0; w.o.rotation.y = w.ry; w.t = 0; } } }
-      else if (m && m.at > 1 && w.t > .1) { w.on = 1; w.t = -w.x % .3; w.door = m.x + (q.u == World.LANES.carNear ? 1.6 : -1.6); q.from = Math.random() < .5 ? -1 : 1; } }
+      else if (m && m.at > 1 && w.t > .1) {
+        w.on = 1; w.t = -(Math.abs(w.x) % .3);
+        w.door = m.x + m.dir * m.o.userData.door;
+        w.doorZ = m.o.position.z - q.s * m.hw;
+        q.from = Math.random() < .5 ? -1 : 1;
+      }
+    }
   }
 }
 // ---------- другие курьеры ----------

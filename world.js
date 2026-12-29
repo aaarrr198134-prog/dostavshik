@@ -229,8 +229,6 @@ const World = (() => {
   }
 
   // ---------- предметы ----------
-  const CARC = ['#a3221c', '#d9dadb', '#24476e', '#3c4a44', '#8c8f93', '#1f2126', '#b9b2a2', '#6b1f25'];
-  const W = '#12161c', TY = '#17171a';
   function loft(sec, e = 3.4, N = 20) { // гладкое тело по сечениям [x, полуширина, низ, верх]
     const v = [], ix = [];
     for (const [x, w, a, b] of sec) for (let i = 0; i < N; i++) { const t = i / N * Math.PI * 2, c = Math.cos(t), s = Math.sin(t); v.push(x, (a + b) / 2 + (b - a) / 2 * Math.sign(s) * Math.abs(s) ** (2 / e), w * Math.sign(c) * Math.abs(c) ** (2 / e)); }
@@ -238,52 +236,11 @@ const World = (() => {
     for (const k of [0, sec.length - 1]) { const m = v.length / 3, [x, , a, b] = sec[k]; v.push(x, (a + b) / 2, 0); for (let i = 0; i < N; i++) { const p = k * N + i, q = k * N + (i + 1) % N; k ? ix.push(m, q, p) : ix.push(m, p, q); } }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.setIndex(ix); g.computeVertexNormals(); return flat(g);
   }
-  const CAR = {
-    body: loft([[-2.04, .68, .36, .72], [-1.97, .84, .27, .86], [-1.5, .92, .22, .93], [-.6, .95, .2, .95], [.6, .95, .2, .93], [1.2, .93, .22, .87], [1.75, .87, .25, .77], [2, .7, .33, .64]]),
-    glass: loft([[-1.66, .62, .8, .93], [-1.05, .74, .8, 1.32], [-.4, .77, .8, 1.43], [.25, .76, .8, 1.38], [1.12, .66, .8, .89]]),
-    roof: loft([[-1.12, .58, 1.2, 1.31], [-.9, .66, 1.26, 1.4], [-.35, .69, 1.3, 1.465], [.15, .66, 1.26, 1.42], [.34, .58, 1.2, 1.34]])
-  };
-  const wheels = (b, xs, z, r = .62) => { for (const x of xs) for (const s of [-1, 1]) { b.add(S.cyl, TY, x, r / 2, s * z - s * .12, r, .26, r, s * Math.PI / 2); b.add(S.cyl, '#9a9da3', x, r / 2, s * z + s * .1, r * .6, .06, r * .6, s * Math.PI / 2); } };
-  function car(b, c, taxi) { // перед смотрит в +x
-    wheels(b, [-1.25, 1.27], .8);
-    b.kind = K.car; b.add(CAR.body, c, 0, 0, 0); b.add(CAR.roof, c, 0, 0, 0); b.kind = K.glass; b.add(CAR.glass, W, 0, 0, 0); b.kind = K.car;
-    for (const s of [-1, 1]) {
-      b.kind = K.lamp; b.add(S.ball, '#f5f3e6', 1.78, .6, s * .62, .42, .16, .34); b.add(S.ball, '#8e1216', -1.95, .7, s * .64, .22, .18, .38); b.kind = K.car; b.add(S.ball, c, .72, .98, s * 1.0, .24, .17, .24);
-      b.box('#0d0f12', .1, .925, s * .74, .03, .03, .3); b.add(S.box, c, .86, .92, s * .69, .84, .05, .06, 0, 0, -.62); b.add(S.box, c, -.38, .98, s * .775, .09, .4, .03, -s * .12);
-    }
-    b.box('#15171a', 1.99, .42, 0, .05, .14, .9); b.box('#e8e6df', -2.04, .5, 0, .03, .12, .5); b.box('#2a2d31', 1.16, .845, 0, .06, .05, 1.2);
-    if (taxi) { b.rbox('#f0eee6', -.35, 1.45, 0, .26, .18, .7, .07, .03); for (let i = 0; i < 9; i++) for (const s of [-1, 1]) b.box(i % 2 ? '#111' : '#eee', -.95 + i * .2, .62, s * .945, .2, .12, .03); }
-    b.kind = null;
-  }
-  function van(b, c) {
-    wheels(b, [-1.6, 1.6], .92, .7); b.kind = K.car;
-    b.rbox('#d9d8d2', -.55, .3, 0, 3.9, 1.6, 2.05, .2, .08);
-    b.rbox(c, 1.85, .3, 0, 1.35, 1.0, 1.98, .4, .1);
-    b.kind = K.glass; b.rbox(W, 1.55, 1.18, 0, .9, .42, 1.75, .2, .1); b.kind = K.car;
-    for (let i = 0; i < 6; i++) b.box('#c9c8c2', -2.2 + i * .66, 1.88, 0, .07, .05, 1.8); for (const s of [-1, 1]) { b.kind = K.lamp; b.add(S.ball, '#f5f3e6', 2.46, .75, s * .7, .16, .2, .34); b.box('#8e1216', -2.5, .7, s * .85, .05, .4, .14); } b.kind = null;
-  }
-  function bus(b, c) {
-    wheels(b, [-2.4, 2.3], .98, .84); b.kind = K.car;
-    b.rbox(c, 0, .3, 0, 7.4, 1.75, 2.15, .4, .12);
-    b.rbox('#cfd0cd', -.2, 2.0, 0, 6.6, .12, 1.7, .3, .04);
-    b.rbox(c, -1.6, 2.08, 0, 1.5, .25, 1.1, .2, .06); b.rbox('#cfd6dd', 1.5, 2.08, 0, 1, .16, .9, .15, .04);
-    b.rbox(W, 3.35, 1.1, 0, .72, .85, 1.95, .25, .1);
-    for (let i = 0; i < 6; i++) for (const z of [-1.08, 1.08]) b.box(W, -2.9 + i, 1.15, z, .75, .6, .05, 0); b.kind = null;
-  }
-  function scooter(b, c) {
-    for (const x of [-.75, .8]) b.add(S.cyl, TY, x, .3, -.09, .6, .18, .6, Math.PI / 2); b.kind = K.car;
-    b.rbox(c, -.4, .4, 0, 1.2, .45, .55, .2, .08); b.rbox(c, .62, .35, 0, .3, .9, .6, .12, .06);
-    b.box('#333', .55, 1.2, 0, .1, .1, 1);
-    b.kind = 0; b.add(S.cap, '#2c3442', -.25, .8, 0, .5, .95, .8); for (const s of [-1, 1]) { b.add(S.cap, '#2c3442', -.15, 1.42, s * .38, .2, .72, .2, 0, 0, -1.75); b.add(S.cap, '#23262e', -.2, .8, s * .24, .26, .75, .26, 0, 0, -1.5); } b.kind = K.car; b.add(S.ball, c, -.1, 1.88, 0, .5, .5, .5); b.kind = null;
-  }
-  const VEH = {
-    car: { make: car, hl: 2, hw: .95, dmg: 26 }, taxi: { make: b => car(b, '#ffc928', 1), hl: 2, hw: .95, dmg: 26 },
-    van: { make: van, hl: 2.5, hw: 1.05, dmg: 32 }, bus: { make: bus, hl: 3.7, hw: 1.1, dmg: 38 }, scooter: { make: scooter, hl: 1.1, hw: .45, dmg: 16 }
-  };
   const gcache = {};
   const cached = (k, fn) => gcache[k] || (gcache[k] = (() => { const b = new Builder(1); fn(b); return b.geo(); })());
   function mesh(g, m = matObj, cast = true) { const o = new T.Mesh(g, m); o.castShadow = cast; o.receiveShadow = true; return o; }
-  function vehicle(type, r) { const c = r.pick(CARC); return mesh(cached('v' + type + c, b => VEH[type].make(b, c))); }
+  const transport = LeningradTransport({ T, S, K, flat, custom, LANES, cached, mesh });
+  const { VEH, vehicle, parked } = transport;
 
   const SKIN = ['#f0c09a', '#d99a6c', '#8f5a3c', '#f5cfae'], CLO = ['#9c3a34', '#3d5f86', '#b08a3a', '#4d6b52', '#6d5570', '#cfc9bc', '#b57a80', '#2b3a52', '#3a3b40'], HAIR = ['#3b2a22', '#6a4526', '#d8a24a', '#22222a', '#b9b9c0'];
   // Прохожий одной сеткой: походку считает шейдер, поэтому людей может быть много
@@ -297,11 +254,39 @@ const World = (() => {
     }));
   }
   // Остановка: павильон у стены, скамейка, знак и разметка. s: сторона дороги, -1 ближняя, 1 дальняя
-  function busStop(c, x, s) {
-    const { b } = c, z = -26 - s * 4.02, f = s; b.kind = K.car; // f: куда смотрит открытая сторона
-    for (const q of [-1.3, 1.3]) { b.box('#3a4550', x + q, 0, z - f * .32, .09, 1.95, .09); b.box('#3a4550', x + q, 0, z + f * .3, .07, 1.95, .07); }
-    b.kind = K.glass; b.box('#7fa3b5', x, .35, z - f * .36, 2.55, 1.3, .05); b.kind = K.car; b.rbox('#2f7d6b', x, 1.95, z + f * .02, 2.95, .1, 1.02, .1, .03); b.box('#e8b90f', x, 1.97, z + f * .51, 2.6, .1, .04); b.kind = K.wood; b.box('#a8703f', x - .25, .42, z - f * .12, 1.7, .07, .36); b.kind = null; for (const q of [-.95, .45]) b.box('#3a4550', x + q, 0, z - f * .12, .07, .42, .3);
-    b.box('#d9d8d2', x + 1.05, .45, z - f * .3, .5, 1.05, .04); b.box('#b3403a', x + 1.05, .8, z - f * .27, .4, .5, .02); b.add(S.cyl, '#8b929b', x - 1.95, 0, z + f * .62, .07, 2.3, .07); b.rbox('#f2c414', x - 1.95, 1.95, z + f * .62, .62, .5, .06, .06, .02); b.box('#1c2530', x - 1.95, 2.08, z + f * .62, .4, .24, .1); b.box('#fff3d0', x, 1.9, z, 1.9, .04, .12);
+  function busStop(c, x, s, line) {
+    const { b } = c, z = -26 - s * 4.02;
+    const frame = line.tram ? '#993829' : line.trolley ? '#2b5b82' : '#216560', white = '#fff1cb';
+    b.kind = K.glass;
+    b.box('#7e9ca9', x,.37,z-s*.38, 2.69,1.373,.05);
+    b.kind = K.car;
+    for (const q of [-1.345,0,1.345]) {
+      b.box(frame,x+q,0,z-s*.331,.076,1.957,.082);
+      if (q) b.add(S.box,frame,x+q,1.172,z-s*.326,.066,.991,.087,s*.899);
+    }
+    b.box(frame,x,.218,z-s*.37,2.743,.207,.097);
+    // Гнутый навес с рёбрами и полосой в цвет линии.
+    b.box(white,x,1.915,z,3.019,.115,1.152);
+    for(let i=-3;i<=3;i++) b.box('#bcc5ba',x+i*.443,2.03,z,.032,.026,1.115);
+    for(const t of [-1,1]) b.box(frame,x,1.83,z+t*.565,3.039,.212,.064);
+    b.kind = K.wood;
+    for(let j=0;j<3;j++) b.box('#ae6940',x-.179,.463,z+s*(j*.12-.253),1.959,.075,.101);
+    b.kind = K.car;
+    for(const q of [-.968,.581]) b.box(frame,x+q,0,z-s*.158,.087,.468,.316);
+    b.box(white,x+.972,.573,z-s*.277,.543,.971,.061);
+    for(let i=0;i<5;i++) b.box(frame,x+.972,.767+i*.133,z-s*.239,.346,.042,.032);
+    const pole = x - 1.779, sz = z+s*.556;
+    b.add(S.cyl,'#747f83',pole,0,sz,.093,2.342,.093);
+    b.box(frame,pole,1.846,sz,.655,.718,.119);
+    b.box(white,pole,1.913,sz,.519,.589,.126);
+    if(line.tram || line.trolley) {
+      b.box(frame,pole,2.336,sz,.374,.071,.133);
+      b.box(frame,pole,2.018,sz,.081,.345,.133);
+    } else {
+      for (const t of [-1,1]) b.add(S.box,frame,pole+t*.15,2.008,sz,.066,.415,.133,0,0,t*.376);
+      b.box(frame,pole,2.129,sz,.231,.06,.133);
+    }
+    b.kind = null;
     for (let i = 0; i < 7; i++) b.add(S.box, '#e6b91a', x - 3 + i, .03, -26 - s * 2.16, .95, .02, .1, 0, i % 2 ? .5 : -.5); // жёлтый зигзаг на асфальте
   }
   function person(r, winter) { // смотрит в +x
@@ -351,7 +336,6 @@ const World = (() => {
     const n = Math.floor(d / 3.2); for (let i = 0; i < n; i++) { const Z = z - d / 2 + (i + .5) * d / n; if (Math.abs(Z - z) < 2.2) continue; for (const s of [-1, 1]) if (r.chance(.8)) tree(b, th, r, x + s * w * .3, Z, r.range(.65, .85)); }
     for (const s of [-1, 1]) { b.box('#a8703f', x + .9, .5, z + s * 3, .5, .1, 1.5); b.box('#8a5a34', x + 1.15, .55, z + s * 3, .1, .5, 1.5); }
   }
-  function parked(b, x, z, r) { b.at(x, 0, z, Math.PI / 2 * r.pick([1, -1])); car(b, r.pick(CARC)); b.at(); }
 
   // ---------- препятствия ----------
   const HILL = { a: 3, b: 9, c: 13, d: 19, h: 1.7 }, STAIR = { a: 5, b: 9, c: 13, d: 17, h: 1.7 };
@@ -451,8 +435,10 @@ const World = (() => {
         if (!busy && !wet) { if (r.chance(.5)) flowers(b, r, X + s * 2.5, -r.range(4, 9), .55, 1.6); if (r.chance(.35)) { b.add(S.cyl, '#3f8f6a', X + s * 2.48, 0, -r.range(12, 17), .5, .8, .5); } }
       }
     });
+    const line = transport.route(seed, i);
+    if (!plan.noTraffic) transport.street(b, line, X1);
     // остановки: где они есть, решаем до сборки сетки, людей на них ставим потом
-    const stops = []; if (!plan.noTraffic && !plan.start) for (const u of [LANES.carNear, LANES.carFar]) if (r.chance(.55)) { const q = { u, x: r.pick([-5, 5]), s: u == LANES.carNear ? -1 : 1, wait: [] }; stops.push(q); busStop(c, q.x, q.s); }
+    const stops = []; if (!plan.noTraffic && !plan.start) for (const u of [LANES.carNear, LANES.carFar]) if (r.chance(.55)) { const q = { u, x: r.pick([-5, 5]), s: u == LANES.carNear ? -1 : 1, wait: [] }; stops.push(q); busStop(c, q.x, q.s, line); }
     let job = null; const own = grp.userData.own = [];
     for (const o of grp.children) { // вывеска стартового магазина
       own.push(o.geometry);
@@ -467,18 +453,43 @@ const World = (() => {
     if (!plan.noTraffic) {
       const span = Math.max(24, halfW + 6) + 8, dir = r.pick([1, -1]);
       const mk = (u, d, ped) => {
+        const doorSide = (u === LANES.carNear ? 1 : -1) * d;
+        const place = m => {
+          const o = m.o;
+          // Ширина вагона или автобуса равна ширине полосы. При замене
+          // мотоцикла у остановки его поперечное смещение тоже сбрасываем.
+          if (m.type === 'bus') m.du = 0;
+          o.rotation.y = m.dir > 0 ? 0 : Math.PI;
+          o.position.set(m.x, .06, -u - m.du);
+          grp.add(o);
+          if (!ped) {
+            const p = new T.Mesh(poolGeo, matPool);
+            p.scale.set(5, 3, 3); p.position.set(m.hl + 1.6, .12, 0); p.renderOrder = 2;
+            o.add(p);
+          }
+        };
         const L = { u, dir: d, ped, span, list: [] }; if (!ped) { const q = stops.find(q => q.u == u); if (q) L.stop = q.x; }
         let x = -span + r.range(0, 8); const dens = Math.max(.74, 1 - level * .033);
         while (x < span - (ped ? 2 : 7)) {
-          const type = ped ? 'ped' : r.pick(['car', 'car', 'taxi', 'van', 'bus', 'scooter', 'scooter']), o = ped ? walker(r, th.snow) : vehicle(type, r), v = ped ? { hl: .4, hw: .4, dmg: 9 } : VEH[type];
+          const type = ped ? 'ped' : r.pick(['car', 'car', 'taxi', 'van', 'bus', 'scooter', 'scooter']), o = ped ? walker(r, th.snow) : vehicle(type, r, line, doorSide), v = ped ? { hl: .4, hw: .4, dmg: 9 } : VEH[type];
           const dir = ped ? r.pick([1, -1]) : d, V = ped ? r.pick([[1.2, 2], [1.4, 2.2], [2, 2.9], [3.2, 4.2]]) : { car: [4.4, 7.2], taxi: [5.4, 7.8], van: [4, 6], bus: [3.4, 4.8], scooter: [5.4, 8.8] }[type];
           const v0 = r.range(...V) + (ped ? 0 : level * .14), du = ped ? dir * .3 + r.range(-.28, .28) : type == 'scooter' ? r.range(-.45, .45) : r.range(-.12, .12);
-          const m = { x: x + v.hl, o, type, ...v, dir, v0, v1: v0, v: v0, k: r.range(.8, 1.15), du, gap: r.range(1.1, 3.6), mood: r.range(0, 5), hold: 0, kerb: -1, ph: r() * 6 };
-          o.rotation.y = dir > 0 ? 0 : Math.PI; o.position.set(m.x, .06, -u - du); grp.add(o); L.list.push(m);
-          if (!ped) { const p = new T.Mesh(poolGeo, matPool); p.scale.set(5, 3, 3); p.position.set(v.hl + 1.6, .12, 0); p.renderOrder = 2; o.add(p); }
+          const m = { x: x + v.hl, o, type, hl: v.hl, hw: v.hw, dmg: v.dmg, dir, v0, v1: v0, v: v0, k: r.range(.8, 1.15), du, gap: r.range(1.1, 3.6), mood: r.range(0, 5), hold: 0, kerb: -1, ph: r() * 6 };
+          place(m); L.list.push(m);
           x += v.hl * 2 + (ped ? (r.chance(.3) ? r.range(.8, 3) : r.range(8, 26)) : r.chance(.35) ? r.range(3, 9) : r.range(16, 46)) * dens; // то кучкой, то с большим просветом
         }
-        if (L.stop !== undefined && !L.list.some(m => m.type == 'bus')) { const q = L.list.reduce((a, m) => a && Math.abs(a.x) > Math.abs(m.x) ? a : m, null); if (q) { grp.remove(q.o); const o = vehicle('bus', r); q.o = o; q.type = 'bus'; Object.assign(q, { hl: VEH.bus.hl, hw: VEH.bus.hw, dmg: VEH.bus.dmg }); q.v0 = q.v1 = r.range(3.6, 4.8); o.rotation.y = d > 0 ? 0 : Math.PI; o.position.set(q.x, .06, -u - q.du); grp.add(o); } }
+        // У остановки обязательно должен появиться хотя бы один рейс.
+        if (L.stop !== undefined && !L.list.some(m => m.type === 'bus')) {
+          const q = L.list.reduce((a, m) => a && Math.abs(a.x) > Math.abs(m.x) ? a : m, null);
+          if (q) {
+            grp.remove(q.o);
+            q.o = vehicle('bus', r, line, doorSide);
+            q.type = 'bus';
+            Object.assign(q, VEH.bus);
+            q.v0 = q.v1 = r.range(3.6, 4.8);
+            place(q);
+          }
+        }
         lanes.push(L);
       };
       for (const q of stops) { const s = q.s;
@@ -488,7 +499,7 @@ const World = (() => {
       if (!near || has(LANES.carFar) || n > 1 && r.chance(.45 + level * .08)) mk(LANES.carFar, -dir, 0);
       if (r.chance(.75)) mk(r.chance(.5) ? LANES.pedNear : LANES.pedFar, r.pick([1, -1]), 1);
     }
-    return { i, grp, lanes, stops, plan, job, canal: wet };
+    return { i, grp, lanes, stops, plan, job, canal: wet, line: plan.noTraffic ? null : line.id };
   }
   const poolGeo = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   function poolsGeo(list) {
