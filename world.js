@@ -7,7 +7,7 @@ const World = (() => {
   const SEG = 30, BLOCK = 22;            // длина квартала вместе с перекрёстком и без него
   const STREETS = [-10, 0, 10];          // оси трёх улиц
   const ROAD = 4.2, GAP = 5.6;           // ширина асфальта и просвет между домами
-  const LANES = { pedNear: 22.8, carNear: 24.9, carFar: 27.1, pedFar: 29.2 };
+  const LANES = { pedNear: 22.8, carNear: 24.9, carFar: 27.1, tramNear: 24.8, tramFar: 27.2, pedFar: 29.2 };
 
   // ---------- случайные числа ----------
   function rng(seed) {
@@ -239,7 +239,7 @@ const World = (() => {
   const gcache = {};
   const cached = (k, fn) => gcache[k] || (gcache[k] = (() => { const b = new Builder(1); fn(b); return b.geo(); })());
   function mesh(g, m = matObj, cast = true) { const o = new T.Mesh(g, m); o.castShadow = cast; o.receiveShadow = true; return o; }
-  const transport = LeningradTransport({ T, S, K, flat, custom, LANES, cached, mesh });
+  const transport = LeningradTransport({ T, S, K, flat, custom, LANES, STREETS, ROAD, cached, mesh });
   const { VEH, vehicle, parked } = transport;
 
   const SKIN = ['#f0c09a', '#d99a6c', '#8f5a3c', '#f5cfae'], CLO = ['#9c3a34', '#3d5f86', '#b08a3a', '#4d6b52', '#6d5570', '#cfc9bc', '#b57a80', '#2b3a52', '#3a3b40'], HAIR = ['#3b2a22', '#6a4526', '#d8a24a', '#22222a', '#b9b9c0'];
@@ -287,7 +287,8 @@ const World = (() => {
       b.box(frame,pole,2.129,sz,.231,.06,.133);
     }
     b.kind = null;
-    for (let i = 0; i < 7; i++) b.add(S.box, '#e6b91a', x - 3 + i, .03, -26 - s * 2.16, .95, .02, .1, 0, i % 2 ? .5 : -.5); // жёлтый зигзаг на асфальте
+    if (line.tram) b.box('#edc045',x,.04,-26-s*2.664,4.63,.012,.123);
+    else for (let i = 0; i < 7; i++) b.add(S.box, '#e6b91a', x - 3 + i, .03, -26 - s * 2.16, .95, .02, .1, 0, i % 2 ? .5 : -.5);
   }
   function person(r, winter) { // смотрит в +x
     const g = new T.Group(), c = r.pick(CLO), h = r.pick(HAIR), sk = r.pick(SKIN), kind = r.int(0, 4), p = r.pick(['#39415f', '#6b5b4a', '#2f3b46', '#7b3f58']);
@@ -412,10 +413,14 @@ const World = (() => {
     const th = THEMES[theme], r = rng(seed * 977 + i * 131 + 7), b = new Builder(), grp = new T.Group(); b.lo = !plan.fine;
     const c = { b, th, r, grp, pools: [], menu: !!plan.menu }; setKinds(th);
     const X1 = Math.max(24, halfW * 1.28 + 5), wet = city.canal(i, plan, seed);
+    const line = plan.noTraffic ? null : transport.route(seed, i);
+    const rail = !!line?.tram;
     city.ground(b, th, X1 * 2, wet);
     b.box(th.ground, 0, -.3, -26, X1 * 2, .3, SEG - BLOCK);
-    b.box(th.cross, 0, -.02, -26, X1 * 2, .05, 4.9);
-    for (let x = -X1; x < X1; x += 2.4) b.box('#f7efdf', x, .03, -26, 1.2, .02, .13);
+    if (!rail) {
+      b.box(th.cross, 0, -.02, -26, X1 * 2, .05, 4.9);
+      for (let x = -X1; x < X1; x += 2.4) b.box('#f7efdf', x, .03, -26, 1.2, .02, .13);
+    }
     for (const s of [-1, 1]) { b.box(th.walk, 0, -.02, -26 + s * 3.25, X1 * 2, .06, 1.6); b.box(th.curb, 0, 0, -26 + s * 2.5, X1 * 2, .07, .14); }
     STREETS.forEach((X, k) => {
       b.box(th.walk, X, -.02, -BLOCK / 2, GAP, .08, BLOCK);
@@ -435,10 +440,14 @@ const World = (() => {
         if (!busy && !wet) { if (r.chance(.5)) flowers(b, r, X + s * 2.5, -r.range(4, 9), .55, 1.6); if (r.chance(.35)) { b.add(S.cyl, '#3f8f6a', X + s * 2.48, 0, -r.range(12, 17), .5, .8, .5); } }
       }
     });
-    const line = transport.route(seed, i);
-    if (!plan.noTraffic) transport.street(b, line, X1);
-    // остановки: где они есть, решаем до сборки сетки, людей на них ставим потом
-    const stops = []; if (!plan.noTraffic && !plan.start) for (const u of [LANES.carNear, LANES.carFar]) if (r.chance(.55)) { const q = { u, x: r.pick([-5, 5]), s: u == LANES.carNear ? -1 : 1, wait: [] }; stops.push(q); busStop(c, q.x, q.s, line); }
+    if (line) transport.street(b, line, X1, th.snow);
+    // Остановки и рейсы используют те же координаты, что рельсы и провода.
+    const stops = [];
+    if (line && !plan.start) for (const u of line.lanes) if (r.chance(.55)) {
+      const q = { u, x: r.pick([-5, 5]), s: u === line.lanes[0] ? -1 : 1, wait: [] };
+      stops.push(q);
+      busStop(c, q.x, q.s, line);
+    }
     let job = null; const own = grp.userData.own = [];
     for (const o of grp.children) { // вывеска стартового магазина
       own.push(o.geometry);
@@ -450,17 +459,18 @@ const World = (() => {
 
     // движение на поперечной улице
     const lanes = [];
-    if (!plan.noTraffic) {
+    if (line) {
       const span = Math.max(24, halfW + 6) + 8, dir = r.pick([1, -1]);
       const mk = (u, d, ped) => {
-        const doorSide = (u === LANES.carNear ? 1 : -1) * d;
+        const track = rail && !ped;
+        const doorSide = (u === line.lanes[0] ? 1 : -1) * d;
         const place = m => {
           const o = m.o;
           // Ширина вагона или автобуса равна ширине полосы. При замене
           // мотоцикла у остановки его поперечное смещение тоже сбрасываем.
           if (m.type === 'bus') m.du = 0;
           o.rotation.y = m.dir > 0 ? 0 : Math.PI;
-          o.position.set(m.x, .06, -u - m.du);
+          o.position.set(m.x, track ? VEH.tram.y : .06, -u - m.du);
           grp.add(o);
           if (!ped) {
             const p = new T.Mesh(poolGeo, matPool);
@@ -468,7 +478,21 @@ const World = (() => {
             o.add(p);
           }
         };
-        const L = { u, dir: d, ped, span, list: [] }; if (!ped) { const q = stops.find(q => q.u == u); if (q) L.stop = q.x; }
+        const L = { u, dir: d, ped, track, span: track ? Math.max(span, X1+6) : span, list: [] };
+        const stop = stops.find(q => q.u === u);
+        if (stop) L.stop = stop.x;
+        lanes.push(L);
+        // Путь не участвует в генерации автомобильного потока. Один и тот
+        // же вагон возвращается за краем экрана, вне зависимости от сложности.
+        if (track) {
+          const o = vehicle('tram', r, line, doorSide);
+          const v = r.range(3.55,4.35);
+          const m = { x: r.range(-20,20), o, type:'tram', ...VEH.tram, dir:d,
+            v0:v, v1:v, v, k:1, du:0, hold:0, mood:Infinity };
+          place(m);
+          L.list.push(m);
+          return;
+        }
         let x = -span + r.range(0, 8); const dens = Math.max(.74, 1 - level * .033);
         while (x < span - (ped ? 2 : 7)) {
           const type = ped ? 'ped' : r.pick(['car', 'car', 'taxi', 'van', 'bus', 'scooter', 'scooter']), o = ped ? walker(r, th.snow) : vehicle(type, r, line, doorSide), v = ped ? { hl: .4, hw: .4, dmg: 9 } : VEH[type];
@@ -490,16 +514,22 @@ const World = (() => {
             place(q);
           }
         }
-        lanes.push(L);
       };
       for (const q of stops) { const s = q.s;
         for (let k = r.int(1, 3); k--;) { const o = walker(r, th.snow, 1), x = q.x - .9 + k * .75, z = -26 - s * 3.75; o.position.set(x, .06, z); o.rotation.y = s * Math.PI / 2 * -1 + r.range(-.4, .4); grp.add(o); q.wait.push({ o, x, z, ry: o.rotation.y, t: 0 }); } }
-      const n = level < 1 ? 1 : 2; // в первых заказах машин меньше
-      const has = u => stops.some(q => q.u == u), near = n > 1 || has(LANES.carNear) || r.chance(.5); if (near) mk(LANES.carNear, dir, 0); // где есть остановка, там ходит автобус
-      if (!near || has(LANES.carFar) || n > 1 && r.chance(.45 + level * .08)) mk(LANES.carFar, -dir, 0);
+      if (rail) {
+        mk(LANES.tramNear, 1, 0);
+        mk(LANES.tramFar, -1, 0);
+      } else {
+        const n = level < 1 ? 1 : 2; // в первых заказах машин меньше
+        const has = u => stops.some(q => q.u === u);
+        const near = n > 1 || has(LANES.carNear) || r.chance(.5);
+        if (near) mk(LANES.carNear, dir, 0);
+        if (!near || has(LANES.carFar) || n > 1 && r.chance(.45 + level * .08)) mk(LANES.carFar, -dir, 0);
+      }
       if (r.chance(.75)) mk(r.chance(.5) ? LANES.pedNear : LANES.pedFar, r.pick([1, -1]), 1);
     }
-    return { i, grp, lanes, stops, plan, job, canal: wet, line: plan.noTraffic ? null : line.id };
+    return { i, grp, lanes, stops, plan, job, canal: wet, rail, line: line?.id ?? null };
   }
   const poolGeo = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   function poolsGeo(list) {

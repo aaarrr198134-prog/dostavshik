@@ -1,6 +1,6 @@
 // Уличный транспорт Ленинграда конца 1980-х. Нос в +X, высота по Y.
 // Модели вписаны в игровые габариты. Геометрия каждой расцветки общая для всех машин.
-const LeningradTransport = ({ T, S, K, flat, custom, LANES, cached, mesh }) => {
+const LeningradTransport = ({ T, S, K, flat, custom, LANES, STREETS, ROAD, cached, mesh }) => {
   const sides = [-1, 1], pi = Math.PI;
   const tyre = '#191c21', black = '#212831', glass = '#293f52', chrome = '#c9d1ce';
   const milk = '#fff1cb', white = '#ede9d9', red = '#b53527', blue = '#256096';
@@ -224,17 +224,19 @@ const LeningradTransport = ({ T, S, K, flat, custom, LANES, cached, mesh }) => {
 
   // На линии ходит один тип городского транспорта. Окраска и силуэт
   // крыши различимы сверху, а указатели маршрута и двери видны сбоку.
+  const roads = [LANES.carNear, LANES.carFar];
+  const tracks = [LANES.tramNear, LANES.tramFar];
   const lines = [
     { id:'lm68m', paint:'#be3026', band:milk, roof:'#d1c7af', number:'6', tram:true, door:0 },
     { id:'ikarus260', paint:'#ee971c', band:black, roof:'#eed593', number:'24', door:0 },
     { id:'ziu9', paint:blue, band:white, roof:'#e6e1d4', number:'10', trolley:true, door:0 },
     { id:'liaz677', paint:'#f0b622', band:milk, roof:milk, number:'7', door:2.63 }
-  ];
+  ].map(line => ({ ...line, lanes: line.tram ? tracks : roads }));
   const route = (seed, i) => lines[((seed+i) >>> 0) % lines.length];
-  const wireY = 3.96, railGap = .624, poleGap = .361;
+  const wireY = 3.96, railGap = .624, railY = .115, poleGap = .361;
   function collector(b, line, y) {
-    // Габарит провода задан над полотном, сам вагон стоит на высоте .06.
-    const top = wireY-.06;
+    // Считаем высоту токоприёмника от поверхности рельса или асфальта.
+    const top = wireY - (line.tram ? railY : .06);
     if (line.tram) {
       b.box('#646c69',1.208,y,0,1.596,.102,.976);
       for (const s of sides) {
@@ -284,7 +286,8 @@ const LeningradTransport = ({ T, S, K, flat, custom, LANES, cached, mesh }) => {
     b.kind = K.car;
     // Оси не попадают в проёмы складных дверей, даже у двухдверного ЛиАЗа.
     const axles = tram ? [-1.992,-1.294,1.294,1.992] : liaz ? [-1.59,1.59] : [-1.92,1.92];
-    wheels(b,axles,1.063,tram ? .604 : .791,tram ? '#67706c' : chrome);
+    // Центр колеса отстоит от его внешней грани на половину толщины.
+    wheels(b,axles,tram ? railGap+.105 : 1.063,tram ? .604 : .791,tram ? '#67706c' : chrome);
     b.rbox(paint,0,.334,0,7.263,y-.513,2.089,edge,.077);
     b.rbox(roof,0,y-.244,0,7.271,.244,2.09,edge,.114);
     if (tram) b.box('#444848',0,.241,0,6.531,.19,1.825);
@@ -345,19 +348,35 @@ const LeningradTransport = ({ T, S, K, flat, custom, LANES, cached, mesh }) => {
     b.kind = null;
   }
 
+  // На месте автомобильной улицы — обособленное полотно. На переездах
+  // рельсы идут вровень с настилом, между ними и снаружи лежат шпалы.
+  function tramway(b, half, snow) {
+    const mid = (tracks[0]+tracks[1])/2;
+    b.add(S.box,snow ? '#bac3c8' : '#736e61',0,0,-mid,half*2,.056,4.9,0,0,0,snow ? K.snow : K.gravel);
+    for (const x of STREETS) {
+      b.add(S.box,snow ? '#c1cbd4' : '#a9a49a',x,.071,-mid,ROAD+.34,.029,4.9,0,0,0,K.paving);
+    }
+    for (const u of tracks) {
+      for (let i=-Math.floor(half/.71); i<=Math.floor(half/.71); i++) {
+        const x = i*.71;
+        if (STREETS.some(street=>Math.abs(x-street) < ROAD/2+.27)) continue;
+        b.box(snow ? '#929da6' : '#493932',x,.054,-u,.212,.034,1.919);
+      }
+      for (const s of sides) {
+        const z = -u+s*railGap;
+        b.box('#302b2b',0,.087,z,half*2,.017,.155);
+        b.box('#c3c4bd',0,.104,z,half*2,railY-.104,.078);
+      }
+    }
+  }
+
   // Путь и контактная сеть строятся один раз вместе с улицей. Для рельсового
   // транспорта середина колеи совпадает с серединой полосы.
-  function street(b, line, half) {
+  function street(b, line, half, snow) {
     if (!line.tram && !line.trolley) return;
     b.kind = K.car;
-    for (const lane of [LANES.carNear,LANES.carFar]) {
-      if (line.tram) {
-        for (const s of sides) {
-          const z = -lane+s*railGap;
-          b.box('#303138',0,.088,z,half*2,.012,.135);
-          b.box('#a5a4a0',0,.101,z+s*.023,half*2,.014,.063);
-        }
-      }
+    if (line.tram) tramway(b, half, snow);
+    for (const lane of line.lanes) {
       for (const s of line.tram ? [0] : sides)
         b.box('#30363c',0,wireY,-lane+s*poleGap,half*2,.031,.034);
     }
@@ -370,7 +389,7 @@ const LeningradTransport = ({ T, S, K, flat, custom, LANES, cached, mesh }) => {
         b.add(S.cyl,chrome,x*s,4.39,z,.149,.134,.149);
       }
       b.box('#484f57',x*s,4.207,-26,.039,.037,7.828);
-      for (const lane of [LANES.carNear,LANES.carFar])
+      for (const lane of line.lanes)
         for (const t of line.tram ? [0] : sides) b.box('#424849',x*s,wireY,-lane+t*poleGap,.043,.254,.052);
     }
     b.kind = null;
@@ -382,13 +401,14 @@ const LeningradTransport = ({ T, S, K, flat, custom, LANES, cached, mesh }) => {
     taxi:    { hl:2,   hw:.95, dmg:26, paints:taxiPaint, make:car },
     van:     { hl:2.5, hw:1.05,dmg:32, paints:freight,   make:van },
     bus:     { hl:3.7, hw:1.1, dmg:38 },
+    tram:    { hl:3.7, hw:1.1, dmg:38, y:railY },
     scooter: { hl:1.1, hw:.45, dmg:16, paints:bikes,     make:bike }
   };
   function vehicle(type, r, line, doorSide) {
     const spec = VEH[type];
     // Всегда одна выборка, чтобы модель не сдвигала следующие машины в потоке.
     const roll = r();
-    if (type === 'bus') {
+    if (type === 'bus' || type === 'tram') {
       const o = mesh(cached('transit:'+line.id+':'+doorSide,b=>transit(b,line,doorSide)));
       o.userData = {model:line.id, door:line.door, doorSide, electric:!!(line.tram||line.trolley)};
       return o;

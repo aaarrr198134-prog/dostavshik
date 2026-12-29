@@ -301,8 +301,10 @@ function syncChunks() {
   jobs = jobs.filter(c => { if (chunks.get(c.i) != c) return false; if (!c.job(c.i <= need ? 1e9 : performance.now() + 2.5)) return true; c.job = null; return false; });
   R.warm = 1;
 }
-function bezier(x0, x1, s0) { // S-образный поворот с длиной по точкам
-  const P = [[x0, s0], [x0, s0 + 5.6], [x1, s0 + 2.4], [x1, s0 + 8]], pts = []; let L = 0, px, ps;
+function bezier(x0, x1, s0, rail = false) { // S-образный поворот с длиной по точкам
+  // Через выделенные пути едем по диагонали, без движения вдоль рельса.
+  const bend = rail ? 2.4 : 5.6;
+  const P = [[x0, s0], [x0, s0 + bend], [x1, s0 + (8 - bend)], [x1, s0 + 8]], pts = []; let L = 0, px, ps;
   for (let i = 0; i <= 28; i++) { const t = i / 28, a = (1 - t) ** 3, b = 3 * t * (1 - t) ** 2, c = 3 * t * t * (1 - t), d = t ** 3, x = a * P[0][0] + b * P[1][0] + c * P[2][0] + d * P[3][0], s = a * P[0][1] + b * P[1][1] + c * P[2][1] + d * P[3][1]; if (i) L += Math.hypot(x - px, s - ps); px = x; ps = s; pts.push([x, s, L]); }
   return { pts, L, d: 0 };
 }
@@ -310,7 +312,7 @@ const nextCross = () => { let i = Math.floor(R.s / SEG); if (R.path || R.s - i *
 function hintUpdate() {
   hint.visible = false; if (!R || !R.q || mode != 'ride' || R.done) return;
   const i = nextCross(); if (i >= R.o.n - 1) return;
-  const to = clamp(R.pend + R.q, 0, 2), b = bezier(STREETS[R.pend], STREETS[to], i * SEG + BLOCK).pts, v = [], w = .3, y = .22;
+  const to = clamp(R.pend + R.q, 0, 2), b = bezier(STREETS[R.pend], STREETS[to], i * SEG + BLOCK, chunks.get(i)?.rail).pts, v = [], w = .3, y = .22;
   const n = b.map((p, k) => { const a = b[Math.max(0, k - 1)], c = b[Math.min(28, k + 1)], l = Math.hypot(c[0] - a[0], c[1] - a[1]); return [(c[1] - a[1]) / l, -(c[0] - a[0]) / l]; });
   const E = 25; for (let k = 0; k < E; k++) { const A = [b[k][0] + n[k][0] * w, y, -(b[k][1] + n[k][1] * w)], B = [b[k][0] - n[k][0] * w, y, -(b[k][1] - n[k][1] * w)], C = [b[k + 1][0] + n[k + 1][0] * w, y, -(b[k + 1][1] + n[k + 1][1] * w)], D = [b[k + 1][0] - n[k + 1][0] * w, y, -(b[k + 1][1] - n[k + 1][1] * w)]; v.push(...A, ...B, ...C, ...B, ...D, ...C); }
   const e = b[E], h = 1.1; v.push(e[0] - h, y, -e[1], e[0] + h, y, -e[1], e[0], y, -(e[1] + 1.9));
@@ -432,7 +434,7 @@ function update(dt) {
   if (!R.path && u >= BLOCK && u < BLOCK + 3 && !R.crossed) {
     let to = R.street;
     if (i == o.n - 1) to = o.street; else if (R.q) to = clamp(R.street + R.q, 0, 2);
-    if (to != R.street) { R.path = bezier(STREETS[R.street], STREETS[to], R.s); R.to = to; R.q = 0; R.pend = to; hintUpdate(); Sound.bell(); if (mode == 'ride') btns(); }
+    if (to != R.street) { R.path = bezier(STREETS[R.street], STREETS[to], R.s, chunks.get(i)?.rail); R.to = to; R.q = 0; R.pend = to; hintUpdate(); Sound.bell(); if (mode == 'ride') btns(); }
   }
   if (R.path) { const p = R.path; p.d += R.speed * dt; let k = 1; while (k < 28 && p.pts[k][2] < p.d) k++; const a = p.pts[k - 1], b = p.pts[k], t = clamp((p.d - a[2]) / (b[2] - a[2]), 0, 1); R.x = a[0] + (b[0] - a[0]) * t; R.s = a[1] + (b[1] - a[1]) * t; R.head = Math.atan2(b[0] - a[0], b[1] - a[1]); if (p.d >= p.L) { R.street = R.to; R.path = null; R.crossed = i; } }
   else { R.s += R.speed * dt; R.head += (0 - R.head) * Math.min(1, dt * 8); R.x = STREETS[R.street]; R.pend = R.street; }
@@ -496,7 +498,7 @@ function traffic(L, D, dt, px) {
       if (turn) { const d = (R.x - m.x) * L.dir - m.hl; if (d > 0 && d < 3.2) m.hold = Math.max(m.hold, .25); }
       let v = m.hold > 0 ? 0 : m.v0 * m.k; if (n > 1) { const o = ls[(i + L.dir + n) % n], g = (((o.x - m.x) * L.dir % W) + W) % W - m.hl - o.hl; v = Math.min(v, Math.max(0, o.v + (g - m.gap) * 1.2)); if (g < .4) m.v = Math.min(m.v, o.v);
         if (m.jam < 2) for (const X of STREETS) { const d = (X - m.x) * L.dir, z = m.hl + 1; if (d > z && d < 14 && o.v < 1.5 && g < d + z + .8) v = Math.min(v, Math.sqrt(16 * Math.max(0, d - z - .2))); } } // не загораживаем улицу, если за ней не уместиться
-      if (m.type == 'bus' && L.stop !== undefined) { // Рейс подходит к остановке и забирает пассажиров.
+      if ((L.track || m.type === 'bus') && L.stop !== undefined) { // Рейс подходит к остановке и забирает пассажиров.
         const d = (L.stop - m.x) * L.dir;
         if (m.at) {
           m.at -= dt; v = 0;
@@ -515,7 +517,7 @@ function traffic(L, D, dt, px) {
       for (const n of R.npc) { if (n.claim && n.claim.i * SEG == D && m.jam < 6) { const d = ((L.dir > 0 ? n.claim.lo : n.claim.hi) - m.x) * L.dir - m.hl; if (d > 0 && d < 9) v = Math.min(v, Math.sqrt(16 * Math.max(0, d - .3))); } if (!n.crossed && !n.path && !(n.nj && n.v > 3)) continue; const q = (D + L.u - n.s) * n.dir; if (q > -1.7 && q < (n.nj ? 16 : 6.5)) { const d = (n.x - m.x) * L.dir - m.hl; if (d > -.3 && d < 2.6 + m.v * m.v / 13) v = Math.min(v, Math.sqrt(22 * Math.max(0, d - 1.5))); } } // пропускаем курьеров
       m.v += clamp(v - m.v, -12 * dt, 3.4 * dt);
     }
-    m.x += m.v * m.dir * dt; if (Math.abs(m.x) > L.span) { m.x -= Math.sign(m.x) * W; if (!L.ped) m.v0 = m.v1 * rnd(.8, 1.2); } m.o.position.x = m.x;
+    m.x += m.v * m.dir * dt; if (Math.abs(m.x) > L.span) { m.x -= Math.sign(m.x) * W; if (!L.ped && !L.track) m.v0 = m.v1 * rnd(.8, 1.2); } m.o.position.x = m.x;
     if (mode == 'ride' && !R.inv && m.v > 1.2) { const dx = Math.abs(m.x - px) - m.hl, ds = D + L.u + m.du - R.s; if (dx < 1.9 && Math.abs(ds) < m.hw + 1.9 || R.brake && dx < 2.6 && ds > 0 && ds < 6.5) { R.near = D / SEG; R.nearH = R.hits; } } // чуть не столкнулись или пропустили
     if (!R.inv && !R.done && Math.abs(m.x - px) < m.hl + .5 && Math.abs(D + L.u + m.du - R.s) < m.hw + 1.05) {
       m.hold = 1.5; m.v = 0; if (L.ped) { m.fall = 1.5; const was = tipNow(); R.fine += 10; const cut = was - tipNow(); hurt(m.dmg, cut > 0 && !R.bot ? 'Извините! Чаевые −' + cut + ' ₽' : 'Извините!', .7, 1); } else { hurt(m.dmg, 'Бам!', 1.1, 0, 'side', -m.dir); m.hold = 2.2; Sound.horn(); }
@@ -604,7 +606,7 @@ function bot(i, u, P) {
   const nj = R.npc.find(n => n.st == 'aim'); if (R.foe?.st == 'aim' && R.foe.t > .3) shove(); else if (nj && nj.t > .3) R.brake = true; const K = save.hero, nb = chunks.get(i); if (R.bird && !R.bird.f && R.bird.t > .5) R.brake = true;
   for (const [, c] of chunks) for (const a of c.crit) { if (a.kind == 'dog' && a.st == 1) { if (R.energy > .25 && R.speed > 5) R.boost = true; else if (R.s - a.s < 4) R.brake = true; } const d = a.s - R.s; if (a.k != R.street) continue; if (a.kind == 'cat' && a.st < 2 && d > 1.5 && d < (a.st ? 6 : 9) && R.speed > 3) R.brake = true; if (a.kind == 'ball' && !a.st && d > 1 && d < 5) { const q = (a.t + d / Math.max(R.speed, 4)) % 3, z = q < 1.5 ? q : q - 1.5; if (z > .22 && z < .92) R.brake = R.speed > 2; } }
   const c = chunks.get(i); if (c && u > 13 && u < 21.5) {
-    let clash = false; const from = STREETS[R.street], w = R.q ? bezier(from, STREETS[clamp(R.street + R.q, 0, 2)], 22).pts : null, vv = Math.max(R.speed, 6);
+    let clash = false; const from = STREETS[R.street], w = R.q ? bezier(from, STREETS[clamp(R.street + R.q, 0, 2)], BLOCK, c.rail).pts : null, vv = Math.max(R.speed, 6);
     for (const L of c.lanes) for (const m of L.list) for (let k = 0; k <= 16 && !clash; k++) { if (R.q && !L.ped && L.dir == R.q && (from - m.x) * L.dir > m.hl + 1) continue; let x = from, s, t; if (w) { const p = w[Math.min(28, Math.round(k * 1.75))]; x = p[0]; s = p[1]; t = (22 - u + p[2]) / vv; } else { s = 22 + k * .5; t = (s - u) / vv; } if (Math.abs(s - L.u - m.du) < m.hw + 1.15 && Math.abs(m.x + m.v * m.dir * t - x) < m.hl + .8) clash = true; }
     if (clash && 21.4 - u < R.speed ** 2 / (2 * (13 + save.up.brake * 5) * (R.o.rain && !G.dry ? .68 : 1)) + 1.2) { R.brake = true; }  if (R.speed < 1) { R.wait = (R.wait || 0) + .02; if (R.wait > 2.5) R.giveUp = i; } else R.wait = 0; if (clash) R.boost = false;
   }
