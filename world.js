@@ -62,7 +62,7 @@ const World = (() => {
   const col = c => colCache[c] || (colCache[c] = new T.Color(c));
   const q1 = new T.Quaternion(), e1 = new T.Euler(), v1 = new T.Vector3(), v2 = new T.Vector3(), n3 = new T.Matrix3();
   // Вид материала на каждую вершину. Узор считает шейдер.
-  const K = { plain: 0, asphalt: 1, paving: 2, tile: 3, grass: 4, plaster: 5, leaf: 6, gravel: 7, glass: 8, wood: 9, water: 10, paint: 11, car: 12, snow: 14, lit: 20, lamp: 22, legL: 30, legR: 31 }; // lit: окно, которое вечером загорается (дробная часть задаёт, когда), lamp: фонарь или фара
+  const K = { plain: 0, asphalt: 1, paving: 2, tile: 3, grass: 4, plaster: 5, leaf: 6, gravel: 7, glass: 8, wood: 9, water: 10, paint: 11, car: 12, snow: 14, seam: 15, gold: 16, canal: 17, lit: 20, lamp: 22, legL: 30, legR: 31 }; // lit: окно, которое вечером загорается (дробная часть задаёт, когда), lamp: фонарь или фара
   let kinds = {}; // цвет -> материал для текущей темы
   class Builder {
     constructor(obj) { this.parts = []; this.base = new T.Matrix4(); this.k = 1; this.obj = obj; this.kind = null; }
@@ -142,10 +142,25 @@ const World = (() => {
         else if(k==11){float a=smoothstep(.42,.68,fb(q*2.6)*.6+vn(q*9.)*.4);m*=mix(1.,.62,a);ro=.7;}
         else if(k==12){ro=.24;}
         else if(k==14){float b=fb(q*1.1);m*=.90+.13*b;m=mix(m,m*vec3(.86,.89,.96),smoothstep(.5,.8,big));H=b*.14+vn(q*8.)*.015;ro=.72;}
+        else if(k==15){
+          vec2 dir=abs(n.xz);float f=fract((dir.x>dir.y?q.y:q.x)*1.78);
+          float seam=smoothstep(.88,.96,f);m*=.9+.16*big+.11*vn(q*.9)-.23*seam;
+          H=seam*.033;ro=.51-.2*uWet;
+        }else if(k==16){ro=.28;m*=.99+.12*big;}
+        else if(k==17){
+          vec2 p=q*vec2(.55,2.4);float wave=vn(p+uTime*vec2(.58,.42))+.44*vn(2.9*p-vec2(uTime*.72,0.));
+          float glint=smoothstep(1.02,1.31,wave); m*=.56+.42*wave+glint*.89;
+          H=wave*.115;ro=.35;
+        }
         return vec4(m,H);}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       int kd=vK>21.5?0:vK>19.5?8:int(vK+.5);float ro_=.88;
-      if(vK>21.5&&vK<29.){totalEmissiveRadiance+=vColor*uLamp*1.9;diffuseColor.rgb*=1.-.6*uLamp;}else if(vK>19.5&&vK<21.5){float o_=smoothstep(0.,.18,uLamp-(vK-20.)*.75);totalEmissiveRadiance+=vColor*o_*1.12;diffuseColor.rgb=mix(vec3(.054,.098,.144),vec3(.02),o_);}vec4 sf=surf(kd,vWp,normalize(vWn),ro_);diffuseColor.rgb*=sf.rgb;`)
+      if(vK>21.5&&vK<29.){totalEmissiveRadiance+=vColor*uLamp*1.9;diffuseColor.rgb*=1.-.6*uLamp;}else if(vK>19.5&&vK<21.5){float o_=smoothstep(0.,.18,uLamp-(vK-20.)*.75);totalEmissiveRadiance+=vColor*o_*1.12;diffuseColor.rgb=mix(vec3(.054,.098,.144),vec3(.02),o_);}vec4 sf=surf(kd,vWp,normalize(vWn),ro_);diffuseColor.rgb*=sf.rgb;
+      if(kd==16)totalEmissiveRadiance+=vColor*(.11+.47*uLamp);
+      if(kd==17){
+        float shimmer=vn(vec2(vWp.x*2.7+sf.a*6.,vWp.z*.33+uTime*.24));
+        totalEmissiveRadiance+=vec3(.008,.045,.069)+uLamp*vec3(1.,.51,.135)*smoothstep(.72,.93,shimmer)*sf.a*10.;
+      }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=ro_;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       if(sf.a!=0.){vec3 sx=dFdx(vViewPosition),sy=dFdy(vViewPosition);vec3 R1=cross(sy,normal),R2=cross(normal,sx);float dt=dot(sx,R1);
@@ -164,20 +179,24 @@ const World = (() => {
   // ---------- темы ----------
   const THEMES = {
     old: {
-      name: 'Старый город', walls: ['#d9c7a6', '#cfa97c', '#e0d3b8', '#c08d68', '#d6bb97', '#b9a88e'], roofs: ['#a3644c', '#8f5540', '#aa7259', '#80503f', '#9c6350'], flats: ['#8f8a80', '#7d7a74'],
-      gable: .8, road: '#5a5a5e', cross: '#525256', walk: '#a89f91', curb: '#c2bcb0', ground: '#97907f', stone: '#b5aa98', stoneD: '#8a8071', leaf: ['#4d6b2c', '#5f7f36', '#3f5c28', '#6e8a3c'], grass: '#647c39'
+      name: 'Адмиралтейский', district: 'old', walls: ['#f5cb83','#acd1be','#e9bb98','#98c4d2','#e1b056','#ebb9ad'], roofs: ['#628181','#667580','#56887f','#8a594a','#65727e'], flats: ['#878588'],
+      road: '#5a5a5e', cross: '#525256', walk: '#a89f91', curb: '#c2bcb0', ground: '#97907f', stone: '#b5aa98', stoneD: '#8a8071', leaf: ['#4d6b2c', '#5f7f36', '#3f5c28', '#6e8a3c'], grass: '#647c39'
     },
     sunset: {
-      name: 'Новый район', walls: ['#d8cfc6', '#c9a48f', '#8fa3a4', '#c7bcae', '#a97964', '#b6bcbc'], roofs: ['#4d6468', '#8f5a45', '#4a525a', '#7b6a5a'], flats: ['#8d8884', '#77787a', '#96897e'],
-      gable: .25, road: '#58565a', cross: '#504e53', walk: '#a3978d', curb: '#bdb1a6', ground: '#8f8478', stone: '#ada094', stoneD: '#83786d', leaf: ['#4c6632', '#6b7a34', '#a07832', '#3f5a30'], grass: '#667338'
+      name: 'Петроградская сторона', district: 'sunset', walls: ['#c38662','#e6cb99','#bba995','#b2b6a2','#cf9662','#bb7863'], roofs: ['#555765','#587873','#945344','#47586a','#68474a'], flats: ['#817e75'],
+      road: '#58565a', cross: '#504e53', walk: '#a3978d', curb: '#bdb1a6', ground: '#8f8478', stone: '#ada094', stoneD: '#83786d', leaf: ['#4c6632', '#6b7a34', '#a07832', '#3f5a30'], grass: '#667338'
+    },
+    island: {
+      name: 'Васильевский остров', district: 'island', walls: ['#d4b273','#e4c69f','#cc7c63','#91b8be','#94b7a5'], roofs: ['#7a8a90','#839194','#577a79','#9f5849'], flats: ['#807c73'],
+      road: '#586069', cross: '#4e565d', walk: '#b5ada4', curb: '#c4bcb6', ground: '#a0978d', stone: '#baaea0', stoneD: '#918378', leaf: ['#50743a','#6a7c33','#638948','#396437'], grass: '#728642'
     },
     winter: {
-      name: 'Зимний квартал', walls: ['#c39a5c', '#a8604e', '#7489a0', '#cbbb9d', '#85957f', '#a57e82'], roofs: ['#e9eef4', '#dfe6ee', '#f0f4f8'], flats: ['#e3e9f0', '#ebf0f5'],
-      gable: .7, road: '#6c7078', cross: '#63676f', walk: '#cfd6de', curb: '#b7bdc6', ground: '#dbe2ea', stone: '#bac1ca', stoneD: '#8b929d', leaf: ['#2b4a3a', '#34553f', '#244033'], grass: '#e4eaf1', snow: 1
+      name: 'Васильевский остров', district: 'island', walls: ['#c39a5c', '#a8604e', '#7489a0', '#cbbb9d', '#85957f', '#a57e82'], roofs: ['#e9eef4', '#dfe6ee', '#f0f4f8'], flats: ['#e3e9f0', '#ebf0f5'],
+      road: '#6c7078', cross: '#63676f', walk: '#cfd6de', curb: '#b7bdc6', ground: '#dbe2ea', stone: '#bac1ca', stoneD: '#8b929d', leaf: ['#2b4a3a', '#34553f', '#244033'], grass: '#e4eaf1', snow: 1
     },
     night: {
-      name: 'Ночной центр', walls: ['#8f867c', '#9b7f6c', '#7c8590', '#a3988a', '#86766e'], roofs: ['#5d5552', '#6e4a3e', '#4a525c', '#6b5a50'], flats: ['#62626a', '#585a62'],
-      gable: .45, road: '#47484f', cross: '#404148', walk: '#77747a', curb: '#8f8c90', ground: '#67656a', stone: '#85828a', stoneD: '#605e66', leaf: ['#36502f', '#425f36', '#2c4429'], grass: '#46592f'
+      name: 'Коломна', district: 'night', walls: ['#df9f8c','#9ac6b1','#c4cce1','#f0c77b','#81aeac'], roofs: ['#516b75','#74545a','#3e7268','#81645e'], flats: ['#62626a'],
+      road: '#47484f', cross: '#404148', walk: '#77747a', curb: '#8f8c90', ground: '#67656a', stone: '#85828a', stoneD: '#605e66', leaf: ['#36502f', '#425f36', '#2c4429'], grass: '#46592f'
     }
   };
   // Времена года: тот же район, но другая листва, трава и земля. Без приставки лето. litter: опавшие листья или лепестки, fall: что летит в воздухе [цвет, сколько, размер]
@@ -186,7 +205,7 @@ const World = (() => {
     s: { leaf: ['#8fb046', '#eec3d0', '#7d9f3e', '#a5bd55', '#e9b2c4'], grass: '#7c9f45', litter: ['#f0c4d2', '#f7dde5'], fall: ['#f6cfdb', 60, .32] },
     w: { roofs: WT.roofs, flats: WT.flats, road: WT.road, cross: WT.cross, walk: WT.walk, curb: WT.curb, ground: WT.ground, stone: WT.stone, stoneD: WT.stoneD, leaf: WT.leaf, grass: WT.grass, snow: 1, frost: ['#d3dfea', '#c2d0df', '#e6edf5'] }
   };
-  for (const d of ['old', 'sunset', 'night']) for (const [k, x] of Object.entries(SEASONS)) THEMES[d + '-' + k] = { ...THEMES[d], ...x };
+  for (const d of ['old', 'sunset', 'island', 'night']) for (const [k, x] of Object.entries(SEASONS)) THEMES[d + '-' + k] = { ...THEMES[d], ...x };
   // ---------- время суток ----------
   // c: доля смены, 0 это 9:00, 1 это 21:00. Солнце идёт с востока (слева) на запад, к вечеру садится, после заката светит луна.
   const DAY = [ // время, цвет и сила солнца, направление, небо сверху, у горизонта, отсвет от земли, сила неба, огни
@@ -205,7 +224,7 @@ const World = (() => {
   function setKinds(th) { // какой цвет каким материалом покрыт
     kinds = { '#4d7391': K.glass, '#42586a': K.glass, '#2d5fa8': K.glass, '#8fc3de': K.glass, '#3b5570': K.glass, '#3f7f94': K.water, '#7fb0bd': K.water, '#bfe0f5': K.water, '#f7efdf': K.paint, '#f4ead6': K.paint, '#fbf5e8': K.paint, '#b98a5e': K.wood, '#a8703f': K.wood, '#8a5a34': K.wood, '#d99c6a': K.wood, '#c98f55': K.wood, '#b5654a': K.tile, '#e9e2d6': K.plaster, '#7a5638': K.wood };
     const set = (c, k) => { for (const x of [].concat(c)) kinds[x] = k; };
-    set(th.walls, K.plaster); set([th.stone, th.stoneD, th.curb], K.plaster); set(th.leaf, K.leaf); if (th.frost) set(th.frost, K.leaf); if (th.litter) set(th.litter, K.leaf); set(th.flats, th.snow ? K.snow : K.gravel); set(th.roofs, th.snow ? K.snow : K.tile);
+    set(th.walls, K.plaster); set([th.stone, th.stoneD, th.curb], K.plaster); set(th.leaf, K.leaf); if (th.frost) set(th.frost, K.leaf); if (th.litter) set(th.litter, K.leaf); set(th.flats, th.snow ? K.snow : K.gravel); set(th.roofs, th.snow ? K.snow : K.seam);
     set([th.ground, th.walk], th.snow ? K.snow : K.paving); set(th.stone, K.paving); set(th.grass, th.snow ? K.snow : K.grass); set([th.road, th.cross], K.asphalt); if (th.snow) set(['#fff', '#f4f8ff'], K.snow);
   }
 
@@ -320,83 +339,17 @@ const World = (() => {
     if (th.snow && !(th.frost && r.chance(.7))) { const a = r() * 6; b.add(FIR, r.pick(th.leaf), x, y, z, s * 1.1, s * 1.1, s * 1.1, 0, a); b.add(FIR, '#f4f8ff', x, y + .1 * s, z, s * .82, s * 1.1, s * .82, 0, a + .25); return; }
     const k = r.range(1.05, 1.35) * s, lf = th.frost || th.leaf, c = r.pick(lf); b.add(S.leaf, th.frost ? lf[1] : th.litter ? c : lf[2], x, y + 2 * s, z, k * 1.25, k * 1.05, k * 1.25, 0, 0, 0); if (th.litter) for (let i = 0; i < 7; i++) b.box(r.pick(th.litter), x + r.range(-1.2, 1.2) * s, y + .02, z + r.range(-1.2, 1.2) * s, .2, .03, .14); b.add(r.pick(b.lo ? CROWNS_LO : CROWNS), c, x, y + 2.3 * s, z, k, k, k, 0, r() * 6.28);
   }
-  function lamp(c, x, z, side) {
-    const { b, pools } = c;
-    b.add(S.cyl, '#3c4157', x, 0, z, .16, 3, .16); b.box('#3c4157', x + side * .45, 2.95, z, 1, .1, .12);
-    b.add(S.ball, '#ffe9bd', x + side * .9, 2.9, z, .42, .3, .42, 0, 0, 0, K.lamp); pools.push([x + side * 1.2, z, 6.5]);
-  }
-  function umbrella(b, r, x, z, c) { b.add(S.cyl, '#8a6a4a', x, 0, z, .1, 1.7, .1); for (let i = 0; i < 1; i++) b.add(S.cone, c, x, 1.5, z, 1.9, .55, 1.9, 0, r()); b.add(S.cone, '#fff', x, 1.78, z, 1.0, .3, 1.0, 0, r()); }
   function flowers(b, r, x, z, w, d, y = 0) {
     b.rbox('#a97750', x, y, z, w, .32, d, .08, .03); b.box('#3f5a2c', x, y + .3, z, w - .14, .12, d - .14);
     const n = Math.round(w * d * 9); for (let i = 0; i < n; i++) b.add(S.leaf, r.pick(['#b8455c', '#c9a03a', '#ddd8cc', '#b9652f', '#80579a']), x + r.range(-.5, .5) * (w - .25), y + .48, z + r.range(-.5, .5) * (d - .25), .24, .2, .24);
   }
-  function awning(c, x, z, len, side, color) { // навес над витриной вдоль улицы; side: куда смотрит улица
-    const { b } = c, n = Math.max(3, Math.round(len / .5)), w = len / n;
-    for (let i = 0; i < n; i++) b.add(S.box, i % 2 ? '#cfc8ba' : color, x + side * .5, 1.45, z - len / 2 + w * (i + .5), 1.15, .1, w, 0, 0, -side * .38);
-    b.add(S.box, '#ffd98a', x + side * .03, .35, z, .08, .9, len * .8, 0, 0, 0, K.lit + .1); c.pools.push([x + side * .9, z, 3.4, len * 1.1]);
-  }
-
-  function windows(c, x, z, w, d, h) { // окна на южной и боковых стенах
-    const { b, r } = c, rows = Math.max(1, Math.floor(h / 1.35));
-    const one = (X, Y, Z, sx, sz) => {
-      const lit = r.chance(.66);
-      b.box('#cfc8ba', X, Y - .08, Z, sx > sz ? sx + .18 : sx * .8, .96, sx > sz ? sz * .8 : sz + .18);
-      lit ? b.add(S.box, r.pick(['#ffd27a', '#ffc25e', '#ffe3a6']), X, Y, Z, sx, .8, sz, 0, 0, 0, K.lit + r() * .9) : b.box('#42586a', X, Y, Z, sx, .8, sz);
-    };
-    for (let k = 0; k < rows; k++) {
-      const y = .4 + k * 1.3; if (y + .8 > h) break;
-      const nx = Math.max(1, Math.floor(w / 1.25)); for (let i = 0; i < nx; i++) one(x - w / 2 + w * (i + .5) / nx, y, z + d / 2, .62, .1);
-      if (k || !c.shop) { const nz = Math.max(1, Math.floor(d / 1.5)); for (let i = 0; i < nz; i++) for (const s of [-1, 1]) one(x + s * w / 2, y, z - d / 2 + d * (i + .5) / nz, .1, .62); }
-    }
-  }
-  function house(c, x, z, w, d, opt = {}) {
-    const { b, th, r } = c, h = opt.h || r.range(2.7, 4.3), wall = opt.wall || r.pick(th.walls), gable = opt.gable ?? r.chance(th.gable);
-    b.box(wall, x, 0, z, w, h, d); b.box(th.stoneD, x, 0, z, w + .14, .3, d + .14);
-    c.shop = opt.shop; windows(c, x, z, w, d, h);
-    if (gable) {
-      const roof = r.pick(th.roofs), rh = Math.min(w, d) * .36, along = d >= w, hip = r.chance(.4), L = along ? d : w, Q = along ? w : d;
-      b.box('#b9b0a0', x, h, z, w + .3, .14, d + .3);
-      b.add(hip ? S.hip : S.gable, roof, x, h + .13, z, Q + .55, rh, L + .5, 0, along ? 0 : Math.PI / 2);
-      if (!hip) b.rbox(th.snow ? '#fff' : roof, x, h + rh + .05, z, along ? .3 : L + .5, .16, along ? L + .5 : .3, .06, .03);
-      const cx = x + r.range(-.22, .22) * w, cz = z + r.range(-.3, .3) * d; b.box('#b5654a', cx, h + rh * .3, cz, .55, rh * .7 + .7, .55); b.box('#a89c8c', cx, h + rh + .95, cz, .7, .14, .7); b.box('#30283a', cx, h + rh + 1.07, cz, .36, .04, .36);
-      if (th.snow) b.box('#fff', cx, h + rh + 1.09, cz + .2, .7, .1, .3);
-      else if (along && w > 3.5 && r.chance(.6)) { const s = r.pick([-1, 1]); b.box('#8fc3de', x + s * w * .27, h + rh * .42, z - d * .2, .7, .5, .8); }
-    } else {
-      const f = r.pick(th.flats); b.box(f, x, h, z, w, .08, d);
-      for (const s of [-1, 1]) { b.box(wall, x + s * (w / 2 - .1), h, z, .3, .5, d + .1); b.box(wall, x, h, z + s * (d / 2 - .1), w + .1, .5, .3); b.box('#cfc8ba', x + s * (w / 2 - .1), h + .48, z, .38, .08, d + .16); b.box('#cfc8ba', x, h + .48, z + s * (d / 2 - .1), w + .16, .08, .38); }
-      const y = h + .08, k = r.int(0, 3);
-      if (k == 0) { // сад на крыше
-        b.box(th.snow ? '#fff' : th.grass, x, y, z - d * .12, w - 1.1, .12, d * .5); b.at(0, 0, 0); tree(b, th, r, x - w * .15, z - d * .2, .55, y); tree(b, th, r, x + w * .2, z - d * .02, .42, y);
-        b.box('#b98a5e', x, y, z + d * .3, w - 1.1, .06, d * .2); b.add(S.cone, '#ff7a59', x, y + .9, z + d * .3, 1.4, .4, 1.4); b.add(S.cyl, '#fff', x, y, z + d * .3, .08, 1.1, .08);
-      } else if (k == 1) { // солнечные панели
-        const n = Math.max(1, Math.floor((d - 1.4) / 1.3)); for (let i = 0; i < n; i++) for (const s of [-1, 1]) { b.add(S.box, '#2d5fa8', x + s * w * .2, y + .25, z - d / 2 + 1.2 + i * 1.3, w * .34, .07, .9, .35); b.add(S.box, '#9cc4f0', x + s * w * .2, y + .3, z - d / 2 + 1.2 + i * 1.3, w * .34, .05, .06, .35); }
-      } else if (k == 2) { // кондиционеры и бак
-        for (let i = 0; i < 3; i++) { const X = x + r.range(-.28, .28) * w, Z = z - d * .3 + i * d * .3; b.rbox('#e6e9ee', X, y, Z, 1, .6, .8, .08, .04); b.add(S.cyl, '#4b5263', X, y + .6, Z, .6, .04, .6); b.box('#aab2c0', X, y + .63, Z, .55, .03, .08); }
-        b.add(S.cyl, '#b0774f', x + w * .22, y + .3, z - d * .02, 1.1, 1.1, 1.1); b.add(S.cone, '#8a4f3a', x + w * .22, y + 1.4, z - d * .02, 1.35, .5, 1.35);
-      } else { // бельё на верёвках
-        b.box('#d99c6a', x, y, z, w - 1.2, .05, d - 1.4);
-        for (let j = 0; j < 2; j++) { const Z = z - d * .2 + j * d * .35; b.box('#fff', x, y + 1.05, Z, w - 1.3, .03, .03); for (let i = 0; i < 4; i++) b.add(S.box, r.pick(CLO), x - w * .28 + i * w * .19, y + .5, Z, w * .14, .56, .05, .35); }
-      }
-    }
-    return h;
-  }
   function park(c, x, z, w, d) {
-    const { b, th, r } = c;
+    const { b, th, decor: r } = c;
     b.rbox(th.curb, x, 0, z, w, .14, d, .5, .04); b.rbox(th.grass, x, .06, z, w - .3, .14, d - .3, .4, .04);
     b.box(th.walk, x, .19, z, .9, .04, d - .4); b.add(S.disc, th.walk, x, .19, z, 3.6, .05, 3.6);
     b.add(S.disc, '#e9e2d6', x, .2, z, 2.6, .4, 2.6); b.add(S.disc, th.snow ? '#bfe0f5' : '#3f7f94', x, .5, z, 2.2, .12, 2.2); b.add(S.disc, '#e9e2d6', x, .5, z, .7, .8, .7); b.add(S.disc, '#7fb0bd', x, 1.25, z, .55, .08, .55);
     const n = Math.floor(d / 3.2); for (let i = 0; i < n; i++) { const Z = z - d / 2 + (i + .5) * d / n; if (Math.abs(Z - z) < 2.2) continue; for (const s of [-1, 1]) if (r.chance(.8)) tree(b, th, r, x + s * w * .3, Z, r.range(.65, .85)); }
     for (const s of [-1, 1]) { b.box('#a8703f', x + .9, .5, z + s * 3, .5, .1, 1.5); b.box('#8a5a34', x + 1.15, .55, z + s * 3, .1, .5, 1.5); }
-  }
-  function market(c, x, z, w, d) {
-    const { b, th, r } = c; b.box(th.walk, x, 0, z, w, .1, d);
-    const n = Math.floor(d / 2.7); for (let i = 0; i < n; i++) for (const s of [-1, 1]) {
-      const X = x + s * w * .25, Z = z - d / 2 + (i + .5) * d / n, k = r.pick(['#97403a', '#3f6f68', '#a87c3c', '#40597e']);
-      b.box('#b98a5e', X + s * .35, .1, Z, .8, .7, 1.7);
-      for (let q = 0; q < 6; q++) b.add(S.leaf, r.pick(['#ff5a4e', '#ffb02e', '#7ccf4a', '#c0392b', '#ffe066']), X + s * .4 + r.range(-.2, .2), .9, Z - .65 + q * .26, .3, .28, .3);
-      for (let q = 0; q < 5; q++) b.add(S.box, q % 2 ? '#d6d0c2' : k, X - s * .1, 1.75, Z - .88 + q * .44, 1.35, .08, .44, 0, 0, -s * .25);
-      for (const e of [-.9, .9]) b.box('#8a6a4a', X + s * .5, 0, Z + e, .08, 1.7, .08);
-    }
   }
   function parked(b, x, z, r) { b.at(x, 0, z, Math.PI / 2 * r.pick([1, -1])); car(b, r.pick(CARC)); b.at(); }
 
@@ -467,14 +420,16 @@ const World = (() => {
     const m = new T.Mesh(new T.PlaneGeometry(w, w / 4), new T.MeshBasicMaterial({ map: t })); m.rotation.x = -.95; return m;
   }
 
+  const city = Petersburg({ T, S, K, flat, custom, rng, tree, park, parked, sign, STREETS, GAP, BLOCK });
+
   // ---------- квартал ----------
   // plan: { feats:[{kind,u}|null ×3], start, finish:street, noTraffic }
   function chunk(i, plan, theme, halfW, level, seed, lazy) { // lazy: сетка достраивается вызовами job
     const th = THEMES[theme], r = rng(seed * 977 + i * 131 + 7), b = new Builder(), grp = new T.Group(); b.lo = !plan.fine;
-    const c = { b, th, r, pools: [] }; setKinds(th);
-    const X1 = Math.max(24, halfW + 6);
-    // земля и дороги
-    b.box(th.ground, 0, -.3, -SEG / 2, X1 * 2, .3, SEG);
+    const c = { b, th, r, grp, pools: [], menu: !!plan.menu }; setKinds(th);
+    const X1 = Math.max(24, halfW * 1.28 + 5), wet = city.canal(i, plan, seed);
+    city.ground(b, th, X1 * 2, wet);
+    b.box(th.ground, 0, -.3, -26, X1 * 2, .3, SEG - BLOCK);
     b.box(th.cross, 0, -.02, -26, X1 * 2, .05, 4.9);
     for (let x = -X1; x < X1; x += 2.4) b.box('#f7efdf', x, .03, -26, 1.2, .02, .13);
     for (const s of [-1, 1]) { b.box(th.walk, 0, -.02, -26 + s * 3.25, X1 * 2, .06, 1.6); b.box(th.curb, 0, 0, -26 + s * 2.5, X1 * 2, .07, .14); }
@@ -487,53 +442,22 @@ const World = (() => {
       for (const u of [22.75, 29.25]) for (let q = 0; q < 6; q++) b.box('#fbf5e8', X - 1.75 + q * .7, .065, -u, .38, .02, 1.35);
       if (f) { if (f.kind == 'hill') hill(c, X); if (f.kind == 'stairs') stairs(c, X); if (f.kind == 'hole') hole(c, X, f.u); if (f.kind == 'works') works(c, X); if (f.kind == 'puddle') puddle(c, X, f.u); }
     });
-    // внутренние кварталы
-    for (const X of [-5, 5]) {
-      const w = 10 - GAP, k = r();
-      if (k < .16) park(c, X, -BLOCK / 2, w, BLOCK - .6);
-      else if (k < .27) market(c, X, -BLOCK / 2, w, BLOCK - .8);
-      else {
-        const n = r.pick([2, 2, 3]), gap = r.pick([.5, 2.4]), L = (BLOCK - .8 - gap * (n - 1)) / n;
-        for (let q = 0; q < n; q++) {
-          const z = -(.4 + L / 2 + q * (L + gap)), shop = r.chance(.65); house(c, X, z, w, L, { shop });
-          if (shop) { const cc = r.pick(['#8e3a34', '#3c6a62', '#a67c3a', '#3d5578', '#7a4a5c']); for (const s of [-1, 1]) if (r.chance(.75) && plan.feats[(X < 0 ? 0 : 1) + (s > 0 ? 1 : 0)]?.kind != 'works') awning(c, X + s * w / 2, z, Math.min(L - 1, 4.5), s, cc); }
-          if (gap > 1 && q < n - 1) { const Z = z - L / 2 - gap / 2; b.box(th.grass, X, 0, Z, w, .1, gap); tree(b, th, r, X - .9, Z, .75); tree(b, th, r, X + 1.1, Z, .6); }
-        }
-      }
-    }
-    // наружные кварталы
-    for (const s of [-1, 1]) {
-      let x = 10 + GAP / 2, row = 0;
-      while (x < X1) {
-        const w = row ? r.range(5.5, 8) : r.range(5, 7);
-        if (r.chance(row ? .28 : .16)) park(c, s * (x + w / 2), -BLOCK / 2, w, BLOCK - .6);
-        else {
-          const n = r.pick([2, 3]), L = (BLOCK - .8 - (n - 1) * .8) / n;
-          for (let q = 0; q < n; q++) { const z = -(.4 + L / 2 + q * (L + .8)), shop = !row && r.chance(.6); house(c, s * (x + w / 2), z, w, L, { shop, h: r.range(3, 5) }); if (shop && plan.feats[s < 0 ? 0 : 2]?.kind != 'works') awning(c, s * x, z, Math.min(L - 1, 4), -s, r.pick(['#8e3a34', '#3c6a62', '#a67c3a', '#3d5578'])); }
-        }
-        x += w; if (x > X1) break;
-        const lane = 4.6; b.box(th.road, s * (x + lane / 2), 0, -BLOCK / 2, lane - 1.2, .06, BLOCK);
-        if (r.chance(.7)) parked(b, s * (x + 1.7), -r.range(4, 9), r); if (r.chance(.6)) parked(b, s * (x + 2.9), -r.range(13, 18), r);
-        for (let u = 2; u < BLOCK; u += 6) tree(b, th, r, s * (x + .1), -u, .6);
-        x += lane; row++;
-      }
-    }
+    city.block(c, i, plan, X1, seed);
     // фонари, деревья и мелочи вдоль тротуаров
     STREETS.forEach((X, k) => {
       const f = plan.feats[k], busy = f && (f.kind == 'hill' || f.kind == 'stairs' || f.kind == 'works');
       for (const s of [-1, 1]) {
-        lamp(c, X + s * 2.5, -(s > 0 ? 1.2 : 20.8), -s);
-        if (!busy) { if (r.chance(.5)) flowers(b, r, X + s * 2.5, -r.range(4, 9), .55, 1.6); if (r.chance(.35)) { b.add(S.cyl, '#3f8f6a', X + s * 2.48, 0, -r.range(12, 17), .5, .8, .5); } }
+        city.lamp(c, X + s * 2.5, -(s > 0 ? 1.2 : 20.8), -s);
+        if (!busy && !wet) { if (r.chance(.5)) flowers(b, r, X + s * 2.5, -r.range(4, 9), .55, 1.6); if (r.chance(.35)) { b.add(S.cyl, '#3f8f6a', X + s * 2.48, 0, -r.range(12, 17), .5, .8, .5); } }
       }
     });
-    if (plan.start) { // магазин на старте
-      const s = sign('ПРОДУКТЫ', 5); s.position.set(5, 6.5, -4); grp.add(s); awning(c, 2.8, -7, 6, -1, '#ffb400');
-      for (let i = 0; i < 5; i++) { b.rbox('#c98f55', 2.25, 0, -4.4 - i * 1.1, .7, .45, .8, .06, .03); for (let q = 0; q < 5; q++) b.add(S.leaf, ['#ff5a4e', '#ffb02e', '#7ccf4a', '#ffe066', '#a855c7'][i], 2.25 + r.range(-.2, .2), .5, -4.4 - i * 1.1 + r.range(-.25, .25), .28, .26, .28); }
-    }
     // остановки: где они есть, решаем до сборки сетки, людей на них ставим потом
     const stops = []; if (!plan.noTraffic && !plan.start) for (const u of [LANES.carNear, LANES.carFar]) if (r.chance(.55)) { const q = { u, x: r.pick([-5, 5]), s: u == LANES.carNear ? -1 : 1, wait: [] }; stops.push(q); busStop(c, q.x, q.s); }
     let job = null; const own = grp.userData.own = [];
-    own.push(...grp.children.map(o => o.geometry));
+    for (const o of grp.children) { // вывеска стартового магазина
+      own.push(o.geometry);
+      if (o.material.map) grp.userData.sign = o.material;
+    }
     job = b.job(G => { grp.add(mesh(G, matWorld)); own.push(G); }); if (!lazy) { job(0); job = null; }
     if (c.pools.length) { const p = new T.Mesh(poolsGeo(c.pools), matPool); p.renderOrder = 2; grp.add(p); own.push(p.geometry); } // пятна света под фонарями одной сеткой
     grp.position.z = -i * SEG;
@@ -541,7 +465,7 @@ const World = (() => {
     // движение на поперечной улице
     const lanes = [];
     if (!plan.noTraffic) {
-      const span = X1 + 8, dir = r.pick([1, -1]);
+      const span = Math.max(24, halfW + 6) + 8, dir = r.pick([1, -1]);
       const mk = (u, d, ped) => {
         const L = { u, dir: d, ped, span, list: [] }; if (!ped) { const q = stops.find(q => q.u == u); if (q) L.stop = q.x; }
         let x = -span + r.range(0, 8); const dens = Math.max(.74, 1 - level * .033);
@@ -564,7 +488,7 @@ const World = (() => {
       if (!near || has(LANES.carFar) || n > 1 && r.chance(.45 + level * .08)) mk(LANES.carFar, -dir, 0);
       if (r.chance(.75)) mk(r.chance(.5) ? LANES.pedNear : LANES.pedFar, r.pick([1, -1]), 1);
     }
-    return { i, grp, lanes, stops, plan, job };
+    return { i, grp, lanes, stops, plan, job, canal: wet };
   }
   const poolGeo = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   function poolsGeo(list) {

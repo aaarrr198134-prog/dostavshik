@@ -184,6 +184,7 @@ h3{margin:16px 0 8px;font-size:18px;font-weight:800}#tk{display:grid;grid-templa
 #syncDialog::backdrop{background:rgba(24,18,40,.64)}
 #syncDialog h2{font-size:24px;margin:0}#syncDialog p{overflow-wrap:anywhere}
 #syncDialog button{width:100%;margin-top:12px;font-size:16px;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:500px){#title .sub{font-size:clamp(11px,3.2vw,14px);padding:7px 9px}#way b{font-size:clamp(11px,3.5vw,15px)}}
 @media(max-width:365px){#hv{font-size:12px;gap:6px;padding:5px 7px}#hv strong{font-size:13px}}
 @media(max-height:500px){
  #hv{left:auto;right:calc(10px + var(--r));max-width:calc(100% - 304px - var(--l) - var(--r));font-size:12px;gap:5px;padding:5px 6px}
@@ -276,11 +277,12 @@ h3{margin:16px 0 8px;font-size:18px;font-weight:800}#tk{display:grid;grid-templa
 <div id="load"><div><p>Доставщик</p><button id="begin" class="big" hidden>Начать</button></div></div>
 <script>const LAZY = { room: "base-room.js?v=788a7b68", folk: "base-folk.js?v=f1559eaf", wear: "base-wear.js?v=2809dd17", old: "base-old.js?v=78136526", city: "base-city.js?v=f5e90063", mtb: "base-mtb.js?v=70dded79", road: "base-road.js?v=e3c05f06", cargo: "base-cargo.js?v=635e47e9", e: "base-e.js?v=21a7e5af" }; // тяжёлая графика базы, грузится в фоне</script>
 <script src="three.min.js?v=bcc356a2"></script>
-<script src="world.js?v=06d5ea91"></script>
+<script src="petersburg.js?v=ddccc348"></script>
+<script src="world.js?v=975ad81a"></script>
 <script src="sound.js?v=c8cfbf62"></script>
 <script src="style.js?v=b40254ff"></script>
 <script src="story.js?v=4f897437"></script>
-<script src="comic.js?v=b9c49099"></script>
+<script src="comic.js?v=5c37156d"></script>
 <script src="places.js?v=c867bfd4"></script>
 <script src="people.js?v=5715435c"></script>
 <script src="base.js?v=4bbea3ec"></script>
@@ -288,7 +290,7 @@ h3{margin:16px 0 8px;font-size:18px;font-weight:800}#tk{display:grid;grid-templa
 <script src="account.js?v=e1cbd13a"></script>
 <script src="sync.js?v=e26e52d5"></script>
 <script src="goal.js?v=7d6b2ade"></script>
-<script src="day.js?v=6237eb39"></script>
-<script src="game.js?v=aee1d8bc"></script>
+<script src="day.js?v=07266bce"></script>
+<script src="game.js?v=5de0fe32"></script>
 </body>
 </html>

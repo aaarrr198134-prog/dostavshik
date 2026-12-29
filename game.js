@@ -174,7 +174,7 @@ sun.castShadow = true; sun.shadow.bias = -.0006; sun.shadow.normalBias = .04; sc
 const LV = [[5, 4, 2048, 1, 1], [3.4, 4, 2048, 1, 1], [2.2, 4, 2048, 1, 1], [1.5, 4, 1536, 1, 1], [1.05, 2, 1536, 2, 1], [.75, 2, 1024, 2, 1], [.55, 2, 1024, 2, 0], [.36, 0, 1024, 3, 0]];
 const ratio = l => Math.min(2, devicePixelRatio || 1, Math.sqrt(LV[l][0] * 1e6 / (innerWidth * innerHeight))), same = (a, b) => ratio(a) == ratio(b) && LV[a].slice(1).join() == LV[b].slice(1).join();
 let lvl = matchMedia('(pointer:coarse)').matches ? 3 : 2, bad = -1; try { const q = JSON.parse(localStorage.getItem(KEY + '-q')); if (LV[q?.l]) { lvl = q.l; bad = q.b - 1; } } catch (e) {}
-const TILT = .42; let viewW = 24, viewH = 50, camD = 90, portrait = true;
+const TILT = .59; let viewW = 24, viewH = 50, camD = 90, portrait = true;
 function resize() {
   if (Comic.on) Comic.fit();
   const w = innerWidth, h = innerHeight, a = w / h, k = Math.tan(cam.fov * Math.PI / 360) * 2;
@@ -211,7 +211,13 @@ const birds = [0, 1, 2, 3, 4, 5].map(i => { const b = World.bird(); b.scale.setS
 
 // ---------- заказы ----------
 const PEOPLE = [['Тётя Зина', 'молоко, батон, кефир'], ['Студент Паша', 'пельмени, кетчуп, кола'], ['Семья Орловых', 'арбуз, йогурты, подгузники'], ['Дядя Гена', 'сёмга, лимон, укроп'], ['Кафе «Мята»', 'сливки, мята, клубника'], ['Бабушка Рая', 'мука, яйца, яблоки'], ['Офис на пятом', 'пицца, вода, мандарины'], ['Художница Лера', 'сыр, виноград, багет'], ['Тренер Артём', 'творог, бананы, гречка'], ['Котовладелец Юра', 'корм, сметана, рыба'], ['Именинница Соня', 'торт, свечи, лимонад'], ['Пекарь Ашот', 'сахар, корица, масло']];
-const NAMES = { old: ['Липовая', 'Главная', 'Речная'], sunset: ['Садовая', 'Проспект Мира', 'Парковая'], winter: ['Сосновая', 'Ледовая', 'Снежная'], night: ['Лунная', 'Театральная', 'Неоновая'] };
+const islandStreets = ['6-я линия В. О.', 'Большой пр. В. О.', 'Средний пр. В. О.'];
+const NAMES = {
+  old: ['Гороховая ул.', 'Невский пр.', 'Садовая ул.'],
+  sunset: ['Кронверкский пр.', 'Большой пр. П. С.', 'М. Зеленина ул.'],
+  island: islandStreets, winter: islandStreets,
+  night: ['ул. Глинки', 'ул. Декабристов', 'ул. Писарева']
+};
 const KINDS = [{ n: 'Рядом', b: [6, 8], k: 1.66, tip: .6, pay: 1 }, { n: 'По городу', b: [10, 12], k: 1.66, tip: .8, pay: 1.05 }, { n: 'Срочно', b: [13, 16], k: 1.53, tip: 1.15, pay: 1.15 }];
 const level = () => 6.5 * (1 - Math.exp(-save.done / 55)); // город становится сложнее постепенно, почти весь первый год
 function offer(kind, busy = [], theme = 'old') { // busy: чьи заказы уже висят в телефоне
@@ -224,7 +230,7 @@ function offer(kind, busy = [], theme = 'old') { // busy: чьи заказы у
 let R = null, mode = 'menu', paused = false;
 const chunks = new Map();
 function dropChunks() { for (const c of chunks.values()) free(c); chunks.clear(); if (R?.npc) R.npc.splice(0).forEach(npcOff); if (R?.walk) for (const w of R.walk.splice(0)) scene.remove(w.o); }
-function free(c) { scene.remove(c.grp); for (const g of c.grp.userData.own) g.dispose(); c.crit?.forEach(a => a.o.forEach(m => scene.remove(m))); }
+function free(c) { scene.remove(c.grp); const sign = c.grp.userData.sign; if (sign) { sign.map.dispose(); sign.dispose(); } for (const g of c.grp.userData.own) g.dispose(); c.crit?.forEach(a => a.o.forEach(m => scene.remove(m))); }
 function applyTheme(name, wet) {
   const th = THEMES[name], F = th.snow ? ['#fff', 260, .32] : wet ? null : th.fall; World.uWet.value = wet ? 1 : 0; rain.visible = !!wet; Sound.rain(wet && mode == 'ride'); scene.background = new T.Color(th.ground); snow.visible = !!F; if (F) { snow.material.color.set(F[0]); snow.geometry.setDrawRange(0, F[1]); snow.material.size = F[2]; snow.userData.v = th.snow ? 1 : .45; } daylight();
 }
@@ -261,12 +267,12 @@ function newRun(o, bot, trip) {
   mark.visible = o.n < 900; mark.position.set(STREETS[o.street], 0, -(o.n * SEG + 11));
   R.cust = null; syncChunks(); walkers(); hintUpdate();
 }
-// в заставке на экране перекрёсток между названием игры и кнопками
-const stillS = () => 3 * SEG + 26 - viewH * (portrait ? .23 : .3);
+// На заставке мост и набережная помещаются между названием игры и кнопками.
+const stillS = () => 3 * SEG + 11.6 - viewH * (portrait ? .31 : .415);
 function plan(i) {
   while (R.plans.length <= i) {
-    const n = R.plans.length, r = R.rnd, o = R.o, p = { feats: [null, null, null], start: n == 0, noTraffic: n >= o.n - 1 };
-    if (n > 0 && n < o.n) {
+    const n = R.plans.length, r = R.rnd, o = R.o, p = { menu: R.still, feats: [null, null, null], start: n == 0, noTraffic: n >= o.n - 1 };
+    if (n > 0 && n < o.n && !(R.still && n === 3)) {
       R.freeSt = clamp(R.freeSt + r.pick([-1, 0, 1]), 0, 2); // одна улица всегда проезжая
       const bad = .42 + R.level * .045;
       for (let k = 0; k < 3; k++) {
@@ -617,19 +623,49 @@ function go(id) {
   for (const s of SCR) $(s).hidden = s != id; $('hud').hidden = mode != 'ride';
   document.querySelectorAll('.cash').forEach(e => e.textContent = rub(save.money)); document.querySelectorAll('[data-nick]').forEach(e => e.textContent = e.title = nick());
   if (['title', 'hist', 'login'].includes(id) && mode != 'menu') attract();
-  if (id == 'title') { const m = Account.me, d = save.d; $('who').hidden = !m; if (m) $('who').textContent = m.name + ', выйти'; $('playb').textContent = (d.clock || d.n > 1 ? 'Продолжить день ' : 'Начать день ') + d.n; $('p1').textContent = 'В кошельке ' + rub(save.money); const k = rank(), nx = RANKS[k + 1]; $('p2').textContent = RANKS[k][1]; $('p3').textContent = `Год ${day.cal().y}, ${day.cal().s.n.toLowerCase()}. Этап ${stage()} из ${STAGES.length}`; $('rk').style.transform = `scaleX(${nx ? (save.total - RANKS[k][0]) / (nx[0] - RANKS[k][0]) : 1})`; $('rn').textContent = nx ? `До звания «${nx[1]}» ещё ${rub(nx[0] - save.total)}` : 'Выше звания нет'; }
+  if (id == 'title') { const m = Account.me, d = save.d; $('who').hidden = !m; if (m) $('who').textContent = m.name + ', выйти'; $('playb').textContent = (d.clock || d.n > 1 ? 'Продолжить день ' : 'Начать день ') + d.n; $('p1').textContent = 'В кошельке ' + rub(save.money); const k = rank(), nx = RANKS[k + 1]; $('p2').textContent = RANKS[k][1]; $('p3').textContent = `Санкт-Петербург · ${day.cal().s.n}, год ${day.cal().y} · Этап ${stage()} из ${STAGES.length}`; $('rk').style.transform = `scaleX(${nx ? (save.total - RANKS[k][0]) / (nx[0] - RANKS[k][0]) : 1})`; $('rn').textContent = nx ? `До звания «${nx[1]}» ещё ${rub(nx[0] - save.total)}` : 'Выше звания нет'; }
   if (id == 'eve') day.drawEvening();
   if (id == 'res') { fixRes(); nextUI(); }
   if (id == 'shop') { delete $('wipe').dataset.sure; $('wipe').textContent = 'Начать с нуля'; drawShop(); $('shop').firstElementChild.scrollTop = 0; } if (id == 'goal') { goal.draw(); $('goal').firstElementChild.scrollTop = 0; } else goal.ui(); document.querySelectorAll('.big[data-go=shop],[data-tab=wear]').forEach(e => e.classList.toggle('dot1', shabby())); if (id == 'rec') drawRec(); if (id == 'hist') drawHist();
 }
-const SCN = { // картинки районов на карточках
-  old: '<rect width="120" height="84" fill="#a9d6ec"/><circle cx="96" cy="20" r="11" fill="#fff3cf"/><path d="M0 84V50l18-16 18 16v34zM36 84V42l20-18 20 18v42z" fill="#f7ead2"/><path d="M-3 52l21-19 21 19zM32 44l24-22 24 22z" fill="#d9603b"/><path d="M76 84V56h44v28z" fill="#e9b48c"/><path d="M72 57l26-18 26 18z" fill="#b8472f"/>',
-  sunset: '<rect width="120" height="84" fill="#b9dcea"/><circle cx="66" cy="26" r="11" fill="#fff3cf"/><path d="M0 84V38h26v46zM32 84V22h24v62zM82 84V30h38v54z" fill="#3f8f94"/><path d="M56 84V48h26v36z" fill="#2c6b78"/><path d="M37 30h5v6h-5zM46 30h5v6h-5zM37 42h5v6h-5zM90 38h7v7h-7zM103 38h7v7h-7z" fill="#ffe3b0"/>',
-  winter: '<rect width="120" height="84" fill="#9cc3e6"/><path d="M0 84V62q30-14 60 0t60 0v22z" fill="#fff"/><path d="M30 72V46l18-14 18 14v26z" fill="#d9705c"/><path d="M26 48l22-18 22 18z" fill="#fff"/><path d="M84 70l12-34 12 34z" fill="#2f6b57"/><path d="M90 52l6-16 6 16z" fill="#fff"/><circle cx="14" cy="16" r="2" fill="#fff"/><circle cx="74" cy="18" r="2" fill="#fff"/><circle cx="106" cy="14" r="2" fill="#fff"/>',
-  night: '<rect width="120" height="84" fill="#3c3a78"/><circle cx="94" cy="20" r="10" fill="#fff1c4"/><path d="M0 84V40h24v44zM28 84V26h26v58zM60 84V46h22v38zM86 84V36h34v48z" fill="#6a5fa6"/><path d="M6 48h5v6H6zM34 34h5v6h-5zM43 46h5v6h-5zM66 54h5v6h-5zM92 44h6v7h-6zM104 56h6v7h-6zM34 58h5v6h-5z" fill="#ffd27a"/>'
-};
-// картинка района по времени года: деревья, снег на земле, листья
-const scn = th => { const [d, s] = th.split('-'), tree = (x, k, c) => `<path d="M${x} 84V${84 - 16 * k}" stroke="#6b4a34" stroke-width="${3 * k}"/><circle cx="${x}" cy="${84 - 24 * k}" r="${11 * k}" fill="${c}"/>`; if (d == 'winter') return SCN.winter; return SCN[d] + (s == 'w' ? '<path d="M0 84V76q30-8 60 0t60 0v8z" fill="#fff"/><g fill="#fff"><circle cx="14" cy="16" r="2"/><circle cx="60" cy="12" r="2"/><circle cx="106" cy="40" r="2"/><circle cx="30" cy="30" r="1.6"/></g>' : tree(28, 1, s == 'a' ? '#d98a2b' : s == 's' ? '#f3b9cd' : '#5f8f3a') + tree(106, 1.2, s == 'a' ? '#c4552a' : s == 's' ? '#9cc55a' : '#4d7a32')) + (s == 'a' ? '<path d="M0 81h120v3H0z" fill="#c98a3a"/>' : ''); };
+// Панорама на карточке использует тот же район и сезон, что и поездка.
+function scn(theme) {
+  const { district, snow } = THEMES[theme], night = district === 'night';
+  const sky = night ? '#495181' : snow ? '#b9c9de' : '#92c8e1';
+  const stone = snow ? '#f0f3f6' : '#b4a094', roof = snow ? '#e5ecf2' : '#526775';
+  const glass = night ? '#ffdc91' : '#435874';
+  const row = (n, fn) => Array.from({ length: n }, (_, j) => fn(j)).join('');
+  const houses = row(9, i => {
+    const y = [34, 30, 35, 33, 37, 32, 34, 29, 33][i], wall = THEMES[theme].walls[i % 5];
+    return `<g transform="translate(${i*14-3} ${y})">
+      <path d="M0 0L2-4H12L14 0Z" fill="${roof}"/><rect width="14" height="19" fill="${wall}"/>
+      <path d="M0 0H14 M0 6H14 M1 0V17 M13 0V17" stroke="#fff1cd" stroke-width=".8"/>
+      ${row(6, j => `<rect x="${2.6+j%3*3.5}" y="${1.6+Math.floor(j/3)*5.5}" width="1.8" height="3.1" rx=".7" fill="${glass}"/>`)}
+    </g>`;
+  });
+  const colonnade = `<path d="M46 47V37L60 32L74 37V47" fill="#e1d2b7"/><path d="M46 37H74" stroke="#fff9dc"/>
+    ${row(7, j => `<path d="M${48+j*4} 38v9" stroke="#855345" stroke-width="2.1"/>`)}`;
+  const centre = {
+    old: `<path d="M53 37V30H67V37" fill="#ab9d80"/><path d="M60 19V24 M58 21H62" stroke="#d59627"/>
+      <path d="M52 30A8 7 0 0 1 68 30Z" fill="#f3b92b"/><path d="M54 29Q54 26 59 24" fill="none" stroke="#ffe9a5"/>
+      ${row(6,j => `<path d="M${53+j*2.7} 30v5" stroke="#fff2ca" stroke-width="1.3"/>`)}${colonnade}`,
+    sunset: row(2, j => `<g transform="translate(${46+j*27},0)"><path d="M-5 47V31H5V47Z" fill="#ca8761"/>
+      <path d="M-6 31L0 19L6 31Z" fill="#396e69"/><path d="M-5 32H5M-5 39H5" stroke="#faeac5"/>
+      <path d="M-2 34v3m4-3v3M-2 41v3m4-3v3" stroke="${glass}" stroke-width="1.6"/></g>`),
+    island: colonnade + row(2, j => `<g transform="translate(${40+j*40},0)"><path d="M-2 47L-1.3 24H1.3L2 47Z" fill="#c54831"/>
+      <path d="M-3 24h6M-4 29h8M-4 34h8M-4 39h8M-3 45h6" stroke="#34575c" stroke-width="1.6"/></g>`),
+    night: `<path d="M40 47V31H80V47" fill="#61a996"/><path d="M39 31H81L72 25H48Z" fill="${roof}"/>
+      ${row(7, j => `<path d="M${42+j*5.5} 44v-8a1.5 1.5 0 0 1 3 0v8" fill="#ffdb8d"/>`)}
+      <path d="M40 32H80M40 45H80" stroke="#fdf0cd"/>`
+  };
+  return `<rect width="120" height="84" fill="${sky}"/><circle cx="92" cy="24" r="6" fill="#fff2b0"/>
+    ${houses}${centre[district]}
+    <rect y="47" width="120" height="37" fill="${night ? '#314975' : '#508da2'}"/>
+    <path d="M0 47H120" stroke="${stone}" stroke-width="3"/>
+    <path d="M0 54H32M51 53H67M86 56H110M12 59H47M65 62H97" stroke="#f7e1b5" opacity=".58"/>
+    <path d="M72 55L120 49" stroke="#273d49" stroke-width="2"/>
+    ${snow ? row(24, i => `<circle cx="${i*41%120}" cy="${23+i*17%27}" r=".58" fill="#fff"/>`) : ''}`;
+}
 const taskList = () => '<div id="tk">' + save.tasks.map(t => `<div><span>${TASKS[t.k].t(t.n)}</span><b>ремонт ${TASKS[t.k].r}%</b><div class="bar"><i style="transform:scaleX(${t.p / t.n})"></i></div></div>`).join('') + '</div>';
 // ---------- рекорды ----------
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -708,7 +744,7 @@ function start(o, bot, trip) {
   }
   if (R.fix > 0) tip('', 'Транспорт сломан. Сначала ремонт на месте');
 }
-const addr = o => `${NAMES[o.theme.split('-')[0]][o.street]}, дом ${o.house}`;
+const addr = o => `${NAMES[o.theme.split('-')[0]][o.street]}, ${o.house}`;
 function setPause(p) { if (mode == 'base' && !$('base').hidden) { $('quit').textContent = 'В меню'; $('pau').hidden = !p; return; } if (mode != 'ride' || R.done) return; $('quit').textContent = 'Бросить заказ'; paused = p; R.brake = R.boost = false; document.querySelectorAll('.pad button').forEach(b => (b == $('bB') || b == $('bG')) && b.classList.remove('on')); $('pau').hidden = !p; if (p && R.t !== save.trip?.t) checkpoint(); }
 function soundUI() { Sound.set(save.sound); for (const b of ['snd', 'snd2']) $(b).textContent = save.sound ? 'Звук: да' : 'Звук: нет'; }
 
@@ -795,7 +831,8 @@ function hud(dt) {
 }
 function camera(dt, snap) {
   const k = snap ? 1 : Math.min(1, dt * 4); R.camX += (R.x * (viewW > 40 ? .3 : .42) - R.camX) * k; const ahead = viewH * (portrait ? .13 : .24), sh = R.shake * .5, tx = R.camX + (Math.random() - .5) * sh, tz = -(R.s + ahead) + (Math.random() - .5) * sh;
-  cam.position.set(tx, Math.cos(TILT) * camD, tz + Math.sin(TILT) * camD); cam.lookAt(tx, 0, tz); cam.updateMatrixWorld();
+  const tilt = R.still ? .78 : TILT;
+  cam.position.set(tx, Math.cos(tilt) * camD, tz + Math.sin(tilt) * camD); cam.lookAt(tx, 0, tz); cam.updateMatrixWorld();
   const d = Lt.dir, q = 1.5, gx = Math.round(tx / q) * q, gz = Math.round((tz - 2) / q) * q; sun.target.position.set(gx, 0, gz); sun.position.set(gx + d[0] * 50, d[1] * 50, gz + d[2] * 50);
 }
 let clock = 0;

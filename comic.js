@@ -70,9 +70,35 @@ const Comic = (() => {
   // ---------- места ----------
   const SKY = { rain: ['#8fa3c4', '#b4c2d8'], day: ['#7fd0f2', '#d3f1f7'], eve: ['#ff8f5e', '#ffd487'], morn: ['#ffcf8a', '#fff0c4'] };
   function street(m, o = {}) { // ряд домов, тротуар и дорога
-    const w = m == 'rain', e = m == 'eve', tone = w ? ['#a9b2c9', '#98a5c2', '#b7bccd', '#8f9cba'] : e ? ['#ffb377', '#f28a5c', '#ffc98a', '#e87a62'] : ['#fff0cf', '#ffd9a8', '#f7e6c8', '#ffc9a0'], roof = w ? '#5f6e96' : e ? '#a63f55' : '#e8643c', win = w ? '#dbe6f2' : e ? '#fff2a8' : '#8fd0e6', gy = o.g ?? 300; let h = R(0, 0, 600, 400, SKY[m][1], 0) + F('M0 0L600 0L600 90Q300 130 0 70Z', SKY[m][0]);
+    const w = m == 'rain', e = m == 'eve', tone = w ? ['#a9b2c9', '#98a5c2', '#b7bccd', '#8f9cba'] : e ? ['#ffb377', '#f28a5c', '#ffc98a', '#e87a62'] : ['#f5c5af', '#9cdbcc', '#ffdd98', '#abd5e4'], roof = w ? '#536286' : e ? '#70455b' : '#437784', win = w ? '#dbe6f2' : e ? '#fff2a8' : '#8fd0e6', gy = o.g ?? 300; let h = R(0, 0, 600, 400, SKY[m][1], 0) + F('M0 0L600 0L600 90Q300 130 0 70Z', SKY[m][0]);
     if (e) h += C(o.sun ?? 300, 190, 74, 74, '#fff0a0', 0); if (m == 'day') h += C(500, 60, 34, 34, '#ffe45e', 0) + F('M60 78q14-26 40-16q18-22 42-2q26-4 26 18z', '#fff'); if (w) h += F('M-10 40q60-46 130-14q70-40 150 0q90-34 150 4q90-30 200 10L620-10L-10-10Z', '#6f82a8');
-    h += seq(6, i => { const x = -30 + i * 112, t = [150, 118, 168, 130, 156, 112][i], c = tone[i % 4]; if (o.gap?.includes(i)) return ''; return R(x, t, 108, gy - t, c, 3) + P(`M${x - 8} ${t}L${x + 20} ${t - 34}L${x + 88} ${t - 34}L${x + 116} ${t}Z`, roof, 3) + L(seq(3, k => `M${x + 26 + k * 22} ${t - 30}l-5 26`), 'rgba(36,29,61,.25)', 3) + seq(4, k => { const X = x + 16 + k % 2 * 46, Y = t + 18 + (k >> 1) * 56; return Y > gy - 60 ? '' : R(X, Y, 30, 38, win, 2.6, 2) + L(`M${X + 15} ${Y}v38M${X} ${Y + 18}h30`, I, 2); }) + (i % 2 ? P(`M${x + 6} ${gy - 58}h96l8 24h-112z`, w ? '#7f8cb0' : i % 4 == 1 ? '#e8504a' : '#1f9a92', 3) + seq(3, k => F(`M${x + 20 + k * 32} ${gy - 56}h14l3 20h-16z`, 'rgba(255,250,240,.75)')) : R(x + 38, gy - 54, 34, 54, w ? '#6f7da3' : '#8f5a3c', 3)); });
+    const trim = w ? '#e5e9f4' : e ? '#ffe4bd' : '#fff8e6', gold = w ? '#d9af66' : '#ffbd27';
+    // Купол за крышами. В сценах у заката оставляем просвет для солнца.
+    const dome = G(0, 0, 1, R(-35, 0, 70, 60, '#695565', 2) +
+      seq(7, k => R(-34 + k * 10.4, 1, 5, 48, trim, 1)) + R(-40, -3, 80, 7, trim, 2) +
+      P('M-37-4Q-34-39 0-41Q34-39 37-4Z', gold, 3) + L('M-28-10Q-24-30-8-34', '#fff1b0', 4) +
+      R(-6, -52, 12, 12, trim, 2) + C(0, -55, 6, 5, gold, 2) + L('M0-60v-13M-5-68h10', I, 2));
+    h += G(202, 97, 1, dome + G(-51, 30, .39, dome) + G(51, 30, .39, dome));
+    h += seq(6, i => {
+      if (o.gap?.includes(i)) return '';
+      const x = -30 + i * 112, t = [141, 130, 152, 119, 140, 124][i], height = gy - t;
+      const sash = R(-10, -2, 20, 33, trim, 1.5) + R(-7, 1, 14, 26, win, 1.8) +
+        L('M-7 10h14M0 10v17', I, 1.6) + R(-12, 29, 24, 4, trim, 1.5);
+      const entry = P('M35 0v-29a21 21 0 0 1 42 0V0Z', trim, 2) +
+        P('M41 0v-28a15 15 0 0 1 30 0V0Z', '#454162', 2) + R(52, -53, 8, 11, trim, 1.5);
+      let front = R(0, 0, 112, height, tone[i % 4], 3) + R(86, -29, 10, 26, roof, 2) +
+        P('M-2 0L9-17H103L114 0Z', roof, 3) + L('M20-15l-4 14M44-15l-1 14M68-15l1 14M92-15l4 14', I, 1) +
+        R(-2, -2, 116, 7, trim, 2) + R(1, height - 57, 110, 5, trim, 2) + G(0, height, 1, entry);
+      const rows = height >= 146 ? 2 : 1;
+      front += seq(rows, j => seq(3, k => G(22 + k * 34, 10 + j * 41, 1, sash))) +
+        G(19, height - 42, .94, sash) + G(93, height - 42, .94, sash);
+      if (i % 3 === 1) front += P('M14-2L56-24L98-2Z', trim, 2) + C(56, -11, 4, 4, gold, 1);
+      if (i === 3) front += P('M76-4L80-27Q96-36 94-57Q98-35 110-27L114-4Z', roof, 3) +
+        C(95, -55, 4, 4, gold, 2) + R(75, -6, 40, 6, trim, 2);
+      return G(x, t, 1, front);
+    });
+    h += G(75, gy, 1, L('M0 0v-111M-5-3h10', I, 5) + P('M-7-110l-5-23h24l-5 23Z', w || e ? '#ffdd86' : trim, 3) +
+      P('M-14-133L0-144L14-133Z', roof, 3) + C(0, -145, 3, 3, I, 2));
     if (!o.flat) h += dots(`M0 60L600 60L600 ${gy}L0 ${gy}Z`, 2); return h + R(-6, gy, 612, 44, w ? '#8c97b4' : e ? '#e2a07c' : '#e9dcc2', 3) + L(seq(9, i => `M${20 + i * 74} ${gy + 2}l-16 40`), 'rgba(36,29,61,.22)', 3) + R(-6, gy + 44, 612, 120, w ? '#5b6788' : e ? '#8a5470' : '#6d7391', 3) + seq(6, i => R(10 + i * 120, gy + 84, 62, 9, w ? '#8c97b4' : '#fffaf0', 0));
   }
   const rain = (k = 1) => A('cm-rain', L(seq(70 * k, i => { const x = (i * 137) % 760 - 60, y = (i * 89) % 860 - 430; return `M${x} ${y}l-9 34`; }), 'rgba(240,247,255,.75)', 2.6));
