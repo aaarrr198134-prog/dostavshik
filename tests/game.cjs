@@ -63,7 +63,7 @@ require('./harness.cjs')(async make=>{
   assert.deepEqual(await p.evaluate(()=>{const g=__game;return [g.R.o.seed,g.R.s,g.R.t,g.R.hp,g.R.fine,g.R.hits,g.save.d.clock,g.save.d.psy]}),expected);
   assert.deepEqual(await p.evaluate(()=>{const g=__game;clickQA('#res1');advanceQA(1);g.R.s=g.R.o.n*World.SEG+9;advanceQA(2);return [g.mode,!!localSave().trip,g.save.done]}),['over',false,3]);
   console.log('PASS reload into paused ride, finish once');
-  const p2=await make({save:{done:123,goal:{s:500000},st:{dodge:3000}}});
+  const p2=await make({save:{done:123,goal:{s:65000},st:{dodge:3000}}});
   assert.deepEqual(await p2.evaluate(()=>{
     const g=__game,s=g.save,c=id=>Comic.CH.find(h=>h.id===id).open(s);
     g.go('goal');const r=[s.hero.legs,s.hero.stam,c('new'),c('push'),c('sea'),!!q('[data-g=sea]')];
@@ -73,4 +73,55 @@ require('./harness.cjs')(async make=>{
     s.story=[];r.push(c('sea'));return r;
   }),[5,5,true,false,false,false,false,true,false,true,true,1,true,true]);
   console.log('PASS chapter thresholds, ending gates and replay');
+  const shop=await make({save:{money:53000}});
+  const receipt=await shop.evaluate(()=>{
+    const g=__game,s=g.save;
+    g.go('shop');clickQA('[data-tab=bike]');
+    const prices=[],charges=[];
+    for(const id of ['city','mtb','road','cargo','e']){
+      const selector='[data-b='+id+']',before=s.money;
+      prices.push(Number(q(selector).textContent.replace(/\D/g,'')));
+      clickQA(selector);charges.push(before-s.money);
+    }
+    clickQA('[data-b=old]');clickQA('[data-b=city]');
+    return [prices,charges,s.money,s.st.spent,s.own,s.bike];
+  });
+  const prices=[3000,7000,10000,14000,19000];
+  assert.deepEqual(receipt,[prices,prices,0,53000,['old','city','mtb','road','cargo','e'],'city']);
+  console.log('PASS listed prices, purchases and free switching');
+  assert.deepEqual(await shop.evaluate(()=>{
+    const g=__game,s=g.save;
+    g.go('goal');
+    const out=[s.goal.need,s.goal.share,q('[data-gs="30"]').getAttribute('aria-pressed')];
+    function deliver(){
+      g.start({...g.offer(0),pay:800,tip:200,rain:false});
+      g.R.s=g.R.o.n*World.SEG+9;advanceQA(2);
+      out.push(g.R.sum,g.R.jar.n,s.goal.s,s.money);
+    }
+    deliver();
+    s.goal.s=64950;s.streak=0;deliver();
+    out.push(q('#rl').textContent.includes('До полной копилки'));
+    s.streak=0;deliver();
+    return out;
+  }),[65000,30,'true',1000,300,300,700,1000,50,65000,1650,true,1000,0,65000,2650]);
+  console.log('PASS 30% including tips, last partial deposit and full jar');
+  const old=await make({save:{money:500,total:80000,goal:{s:70000,need:500000,share:10}}});
+  const balances=()=>old.evaluate(()=>{
+    const s=__game.save;
+    return [s.money,s.total,s.goal.s,s.goal.need,s.goal.share];
+  });
+  assert.deepEqual(await balances(),[5500,80000,65000,65000,30]);
+  await old.evaluate(()=>{__game.go('shop');clickQA('[data-tab=bike]');clickQA('[data-b=city]')});
+  await old.reload();await old.locator('#title').waitFor();
+  assert.deepEqual(await balances(),[2500,80000,65000,65000,30]);
+  console.log('PASS one-time return of excess savings');
+  const manual=await make({save:{goal:{s:650,need:500000,share:20}}});
+  assert.deepEqual(await manual.evaluate(()=>{
+    __game.go('goal');
+    const values=[__game.save.goal.share,q('#gt').textContent.includes('Открыто 1 из 100')];
+    clickQA('[data-gs="10"]');return values;
+  }),[20,true]);
+  await manual.reload();await manual.locator('#title').waitFor();
+  assert.equal(await manual.evaluate(()=>__game.save.goal.share),10);
+  console.log('PASS previous custom rate and new manual selection');
 }).catch(e=>{console.error(e);process.exitCode=1});

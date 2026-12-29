@@ -49,7 +49,7 @@ require('./harness.cjs')(async make=>{
   });
   assert.deepEqual(damage,[94,1,0]);
   console.log('PASS damaging obstacles cancel clean delivery');
-  const view=await make({save:{d:{n:60,clock:440,sta:88,psy:45},hp:65,money:125000,goal:{s:465450},done:650,total:645000}});
+  const view=await make({save:{d:{n:60,clock:440,sta:88,psy:45},hp:65,money:125000,goal:{s:60450},done:650,total:645000}});
   for(const [width,height] of [[320,568],[360,640],[390,844],[568,320],[667,375],[844,390],[1280,720]]){
     await view.setViewportSize({width,height});
     await view.evaluate(()=>{

@@ -8,9 +8,20 @@ const mmss = t => { t = Math.ceil(Math.abs(t)); return Math.floor(t / 60) + ':' 
 // ---------- сохранение ----------
 const KEY = 'dostavshik-1';
 const newDay = () => ({ n: 1, clock: 0, sta: 92, psy: 85, form: 0, bon: 0, o: 0, m: 0, ok: 0, eve: 0, burn: 0 }); // день, часы смены, стамина, психика, итоги
-const fresh = () => ({ v: 2, d: newDay(), money: 0, total: 0, done: 0, streak: 0, best: 0, hp: 100, up: { gear: 0, motor: 0, brake: 0, frame: 0, susp: 0, bag: 0 }, seen: {}, sound: true, bike: 'old', own: ['old'], story: [], film: 0, tasks: [], gen: 0, at: 0, nick: '', hero: { legs: 0, stam: 0, react: 0, agil: 0, power: 0, charm: 0 }, wear: { head: 'h0', top: 't0', legs: 'l0', feet: 's0' }, wardrobe: [], cond: {}, goal: { s: 0, need: 500000, share: 10, day: 0 }, st: { ok: 0, m: 0, coins: 0, hits: 0, dodge: 0, clean: 0, streak: 0, spent: 0, gym: 0, pool: 0, talk: 0, push: 0 }, top: [], last: [] });
-const norm = s => { const f = fresh(); return { ...f, ...s, v: s.v || 1, d: { ...f.d, ...s.d }, up: { ...f.up, ...s.up }, hero: { ...f.hero, ...s.hero }, wear: { ...f.wear, ...s.wear }, cond: { ...s.cond }, goal: { ...f.goal, ...s.goal, need: f.goal.need, day: s.goal?.s >= f.goal.need ? s.goal.day || 0 : 0 }, story: (s.story || []).filter(c => c != 'sea' || s.goal?.s >= f.goal.need), // цена мотоцикла задаётся здесь, а не в сохранении
-  st: { ...f.st, ...s.st } }; }; // старые сохранения дополняются новыми полями
+const fresh = () => ({ v: 2, d: newDay(), money: 0, total: 0, done: 0, streak: 0, best: 0, hp: 100, up: { gear: 0, motor: 0, brake: 0, frame: 0, susp: 0, bag: 0 }, seen: {}, sound: true, bike: 'old', own: ['old'], story: [], film: 0, tasks: [], gen: 0, at: 0, nick: '', hero: { legs: 0, stam: 0, react: 0, agil: 0, power: 0, charm: 0 }, wear: { head: 'h0', top: 't0', legs: 'l0', feet: 's0' }, wardrobe: [], cond: {}, goal: { s: 0, need: 65000, share: 30, day: 0 }, st: { ok: 0, m: 0, coins: 0, hits: 0, dodge: 0, clean: 0, streak: 0, spent: 0, gym: 0, pool: 0, talk: 0, push: 0 }, top: [], last: [] });
+const norm = s => {
+  const f = fresh(), goal = { ...f.goal, ...s.goal, need: f.goal.need };
+  // Прежние 10% меняем один раз. После обновления игрок может снова выбрать любую долю.
+  if (s.goal?.need !== goal.need && goal.share === 10) goal.share = f.goal.share;
+  // После снижения цены остаток возвращается в кошелёк без изменения заработка.
+  const excess = Math.max(0, goal.s - goal.need);
+  goal.s -= excess;
+  if (goal.s < goal.need) goal.day = 0;
+  return { ...f, ...s, v: s.v || 1, money: (s.money ?? f.money) + excess, goal,
+    d: { ...f.d, ...s.d }, up: { ...f.up, ...s.up }, hero: { ...f.hero, ...s.hero },
+    wear: { ...f.wear, ...s.wear }, cond: { ...s.cond }, st: { ...f.st, ...s.st },
+    story: (s.story || []).filter(c => c != 'sea' || goal.s >= goal.need) };
+};
 let save = fresh();
 const slot = () => Account.me ? KEY + ':' + (Account.me.fb ? 'fb-' : '') + Account.me.id : KEY; // у каждого аккаунта своё сохранение
 const peek = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
@@ -114,11 +125,11 @@ const MAXUP = 5, upCost = u => Math.round(u.cost * 1.65 ** save.up[u.k] / 10) * 
 // speed: ход, hit: урон от ударов, rough: лёгкость на горках, pay: оплата, regen: восстановление сил, brake: тормоза
 const BIKES = [
   { k: 'old', n: 'Самокат', d: 'Старый, без мотора. Едет медленнее на 18%, зато свой', cost: 0, c: '#4f7480', speed: .82 },
-  { k: 'city', n: 'Городской', d: 'Первый настоящий велосипед с обычным ходом', cost: 4500, c: '#b3262e' },
-  { k: 'mtb', n: 'Горный', d: 'Горки, лестницы и лужи легче, люк ломает вдвое меньше', cost: 12000, c: '#1d7a4f', rough: .4, hole: .5 },
-  { k: 'road', n: 'Шоссейный', d: 'Быстрее на 12%, но удары больнее на 25%', cost: 24000, c: '#e6e6e2', speed: 1.12, hit: 1.25 },
-  { k: 'cargo', n: 'Грузовой', d: 'Оплата больше на 30%, ход медленнее на 8%', cost: 36000, c: '#c8641a', speed: .92, pay: 1.3 },
-  { k: 'e', n: 'Электро', d: 'Силы для рывка копятся втрое быстрее, ход выше на 6%', cost: 60000, c: '#1f5fa8', speed: 1.06, regen: 3 }
+  { k: 'city', n: 'Городской', d: 'Первый настоящий велосипед с обычным ходом', cost: 3000, c: '#b3262e' },
+  { k: 'mtb', n: 'Горный', d: 'Горки, лестницы и лужи легче, люк ломает вдвое меньше', cost: 7000, c: '#1d7a4f', rough: .4, hole: .5 },
+  { k: 'road', n: 'Шоссейный', d: 'Быстрее на 12%, но удары больнее на 25%', cost: 10000, c: '#e6e6e2', speed: 1.12, hit: 1.25 },
+  { k: 'cargo', n: 'Грузовой', d: 'Оплата больше на 30%, ход медленнее на 8%', cost: 14000, c: '#c8641a', speed: .92, pay: 1.3 },
+  { k: 'e', n: 'Электро', d: 'Силы для рывка копятся втрое быстрее, ход выше на 6%', cost: 19000, c: '#1f5fa8', speed: 1.06, regen: 3 }
 ];
 const bike = () => BIKES.find(b => b.k == save.bike) || BIKES[0], onKick = () => bike().k == 'old', ride = () => onKick() ? 'самокат' : 'велосипед', Ride = () => onKick() ? 'Самокат' : 'Велосипед';
 const rideUI = () => { $('condn').textContent = Ride(); };
@@ -590,7 +601,7 @@ function finish() {
 function result() {
   mode = 'over'; Sound.rain(false); dress(); const o = R.o, left = o.limit - R.t, row = (a, b) => `<dt>${a}</dt><dd>${b}</dd>`;
   $('rh').textContent = left >= 0 ? 'Доставлено вовремя!' : 'Доставлено с опозданием';
-  $('rl').innerHTML = row('За заказ', rub(o.pay)) + row('Чаевые', left >= 0 ? '+' + rub(R.tip) : 'не дали') + (R.jar.n ? row(`В копилку, ${save.goal.share}%`, rub(R.jar.n)) : '') + (R.jar.t ? row('Новый кусочек картинки', 'психика +8') : '') + R.got.map(t => row(TASKS[t.k].t(t.n).replace(/:.*/, ': готово'), 'ремонт ' + TASKS[t.k].r + '%')).join('') + (rank() > R.r0 ? row('Новое звание', RANKS[rank()][1]) : '') + row(left >= 0 ? 'Запас времени' : 'Опоздание', mmss(left)) + row('Столкновения', R.hits) + row('Стамина и психика', Math.round(save.d.sta) + ' и ' + Math.round(save.d.psy)) + (R.dodge ? row('Увернулся от помех', R.dodge) : '') + (R.push ? row('Толкнул ниндзя', R.push) : '') + (R.stage ? row('Новый этап', STAGES[R.stage - 1].n) : '') + R.lv.map(u => row(u.n + ' растёт', 'уровень ' + save.hero[u.k])).join('') + R.worn.map(w => row(...w)).join('') + (R.rec ? row('Личный рекорд', 'новый!') : '') + row('Состояние ' + ride() + 'а', Math.round(R.hp) + '%') + (save.streak > 1 ? row('Вовремя подряд', save.streak) : '');
+  $('rl').innerHTML = row('За заказ', rub(o.pay)) + row('Чаевые', left >= 0 ? '+' + rub(R.tip) : 'не дали') + (R.jar.n ? row(R.jar.n < Math.round(R.sum * save.goal.share / 100) ? 'До полной копилки' : `В копилку, ${save.goal.share}%`, rub(R.jar.n)) : '') + (R.jar.t ? row('Новый кусочек картинки', 'психика +8') : '') + R.got.map(t => row(TASKS[t.k].t(t.n).replace(/:.*/, ': готово'), 'ремонт ' + TASKS[t.k].r + '%')).join('') + (rank() > R.r0 ? row('Новое звание', RANKS[rank()][1]) : '') + row(left >= 0 ? 'Запас времени' : 'Опоздание', mmss(left)) + row('Столкновения', R.hits) + row('Стамина и психика', Math.round(save.d.sta) + ' и ' + Math.round(save.d.psy)) + (R.dodge ? row('Увернулся от помех', R.dodge) : '') + (R.push ? row('Толкнул ниндзя', R.push) : '') + (R.stage ? row('Новый этап', STAGES[R.stage - 1].n) : '') + R.lv.map(u => row(u.n + ' растёт', 'уровень ' + save.hero[u.k])).join('') + R.worn.map(w => row(...w)).join('') + (R.rec ? row('Личный рекорд', 'новый!') : '') + row('Состояние ' + ride() + 'а', Math.round(R.hp) + '%') + (save.streak > 1 ? row('Вовремя подряд', save.streak) : '');
   $('rs').textContent = rub(R.sum); go('res');
 }
 
