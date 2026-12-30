@@ -54,7 +54,7 @@ const Base = (() => {
   const prop = (n, m = pmat) => { const o = new T.Mesh(People.prop(n), m); o.castShadow = o.receiveShadow = true; return o; };
   let blobT; const blob = () => { if (!blobT) { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(.45, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); blobT = new T.CanvasTexture(c); } const m = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-PI / 2), new T.MeshBasicMaterial({ map: blobT, transparent: true, depthWrite: false, opacity: .42 })); m.renderOrder = -4; return m; };
   function person(name, o, fat = 0) {
-    const p = People.make(name, People.mats(name, txf, o), fat), sh = blob(); sh.scale.set(.75, 1, .85); sh.position.y = .012; p.root.add(sh); return Object.assign(p, { now: structuredClone(DEF), wt: Math.random() * 6, sp: 0, x: 0, z: 0, ry: 0, sh, seed: Math.random() * 100 });
+    const p = People.make(name, o ? People.mats(name, txf, o) : {}, fat), sh = blob(); sh.scale.set(.75, 1, .85); sh.position.y = .012; p.root.add(sh); return Object.assign(p, { now: structuredClone(DEF), wt: Math.random() * 6, sp: 0, x: 0, z: 0, ry: 0, sh, seed: Math.random() * 100 });
   }
   const drop = p => { p.root.removeFromParent(); p.free(); for (const m of Object.values(p.parts)) m.material.dispose(); p.sh.material.dispose(); };
   function to(p, q, dt, k = 7) { const e = 1 - Math.exp(-dt * k), n = p.now; for (const f in DEF) { const v = q[f] ?? DEF[f]; if (v.length) for (let i = 0; i < 2; i++) n[f][i] += (v[i] - n[f][i]) * e; else if (f == 'y') n.y = v; else n[f] += (v - n[f]) * e; } if (q.y || p.low) { const a = p.low ??= 0; p.low = clamp(a + (q.y ? dt : -dt) * 2.2, 0, 1); const s = ease(p.low); if (q.y) p.yy = q.y; n.y = 0; p.pose(n); const h = p.B.hips.position; h.y = mix(h.y, p.hy * p.yy, s); } else p.pose(n);
@@ -79,24 +79,26 @@ const Base = (() => {
   const DOOR = [-1.23, -4.0], IN = [-1.2, -3.0], AISLE = -2.62;
   const keyOf = s => JSON.stringify([s.top, s.look?.legs, s.look?.feet, s.look?.short, Math.round(s.fat * 10), Math.round((s.str || 0) * 5)]); // когда фигуру пора пересобрать
   function kostya(s) {
-    const o = s.look || {}, c = o.kit?.top == 't4' ? { rough: .45 } : {}, p = person('m1', { top: s.top, legs: o.legs || '#262a33', feet: o.feet || '#d5d3cc', short: o.short, trim: '#e0ab12', ...c }, s.fat * 1.5); p.key = keyOf(s); if (s.str) People.bulk('m1', p, s.str);
+    const p = Kostya.dress(person('m1', null, s.fat * 1.5), s);
+    p.key = keyOf(s);
     const R = p.palm(1), L = p.palm(0); p.hold = {}; const put = (k, n, pos, rot, par = R, sc = 1) => { const m = p.hold[k] = prop(n); m.position.set(...pos); m.rotation.set(...rot); m.scale.setScalar(sc); m.visible = false; par.add(m); return m; };
-    put('phone', 'phone', [.0, -.05, .012], [0, PI, 0]); put('bun', 'bun', [.02, .03, .04], [PI / 2, 0, 0]); put('wrench', 'wrench', [0, 0, .02], [0, 0, -PI / 2]); const b = p.hold.box = prop('bag'); b.visible = false; p.root.add(b); b.scale.setScalar(.82); b.rotation.y = up; b.position.set(.42, .84, 0); return p;
+    put('phone', 'phone', [0, -.05, .012], [0, PI, 0], R, 1.19);
+    put('bun', 'bun', [.02, .03, .04], [PI / 2, 0, 0]); put('wrench', 'wrench', [0, 0, .02], [0, 0, -PI / 2]); const b = p.hold.box = prop('bag'); b.visible = false; p.root.add(b); b.scale.setScalar(.82); b.rotation.y = up; b.position.set(.42, .84, 0); return p;
   }
   // Руки, которые что-то держат, заданы точками: t ладонь, f пальцы, n куда смотрит ладонь. x вперёд, y вверх, z вправо
   const H = (t, f, n, p) => ({ t, f, n, p }), lerp3 = (a, b, k) => a.map((v, i) => mix(v, b[i], k)), LOOK = H([.33, 1.2, .1], [.85, .5, -.25], [-.5, .85, -.05]);
-  const stick = w => { const a = [.13, 1.3, .1], b = [.66, .22, .16 + w * .3]; return { a, b, at: k => lerp3(a, b, k) }; };
+  const stick = w => { const a = [.412, 1.32, .024], b = [.817, .22, -.105 + w * .28]; return { a, b, at: k => lerp3(a, b, k) }; };
   function act(p, k, t, dt, s) { // поза на месте
     const q = idle(t, p.seed), br = Math.sin(t * 1.6) * .01;
     if (k == 'rest') return { y: .56, dx: -.02, leg: [1.42, 1.5], knee: [-1.3, -1.42], foot: [.06, .04], splay: [.22, .3], lean: -.2 + br, bend: .12, arm: [.5, .42], elbow: [.62, .5], out: [.3, .26], grip: [.35, .35], head: [Math.sin(t * .4) * .3, .02] };
-    if (k == 'eat') { const b = ease(Math.sin(t * 1.9) * 1.5 + .35); return plus(q, { ik: [H([.36, 1.09, -.17], [1, -.1, .35], [0, -1, 0]), H(lerp3([.4, 1.2, .12], [.15, 1.545, .05], b), lerp3([.8, .3, -.6], [.05, .75, -.7], b), lerp3([-.3, .6, -.5], [-1, .1, -.2], b))], grip: [.25, .8], lean: mix(.1, .05, b), head: [0, mix(.24, .1, b)] }); }
-    if (k == 'sweep') { const w = Math.sin(t * 2.6), S = stick(w); return plus(q, { leg: [.16, -.1], knee: [-.12, -.1], foot: [.02, -.1], ik: [H(S.at(.42), [.9, -.1, .4], [.1, -.35, 1]), H(S.at(.05), [.8, .1, -.6], [.2, -.3, -1])], grip: [1.25, 1.25], lean: .12, bend: .14, turn: w * .12, head: [-w * .12, .36] }); }
+    if (k == 'eat') { const b = ease(Math.sin(t * 1.9) * 1.5 + .35); return plus(q, { ik: [H([.36, 1.09, -.17], [1, -.1, .35], [0, -1, 0]), H(lerp3([.4, 1.2, .12], [.293, 1.592, .048], b), lerp3([.8, .3, -.6], [.05, .75, -.7], b), lerp3([-.3, .6, -.5], [-1, .1, -.2], b))], grip: [.25, .8], lean: mix(.1, .05, b), head: [0, mix(.24, .1, b)] }); }
+    if (k == 'sweep') { const w = Math.sin(t * 2.6), S = stick(w); return plus(q, { leg: [.16, -.1], knee: [-.12, -.1], foot: [.02, -.1], ik: [H(S.at(.3), [.9, -.1, .4], [.1, -.35, 1]), H(S.at(.05), [.8, .1, -.6], [.2, -.3, -1])], grip: [1.25, 1.25], lean: .12, bend: .14, turn: w * .12, head: [-w * .12, .36] }); }
     if (k == 'cat') { const w = Math.sin(t * 2.2); return { leg: [1.5, .1], knee: [-1.65, -1.6], foot: [0, .25], splay: [.2, .1], lean: .6, bend: .28, arm: [.6, .9], elbow: [.7, .3], out: [.05, 0], ik: [H([.3, .56, -.14], [.9, -.3, .3], [0, -1, .1]), H([.68 + w * .07, .29 - w * .02, .02], [.95, -.25, -.15], [-.15, -1, 0])], grip: [.35, .3], head: [0, .22] }; }
     if (k == 'fix') { const w = Math.sin(t * 5) * (Math.sin(t * .7) > -.4 ? 1 : 0); return { leg: [1.5, .05], knee: [-1.62, -1.55], foot: [0, .25], splay: [.2, .1], lean: .3, bend: .25, arm: [.9, .85], elbow: [.6, .7], ik: [H([.46, .66, -.2], [.9, 0, .4], [.2, -.6, .8]), H([.5, .43 + w * .035, .06 + w * .03], [.95, -.1 + w * .2, -.2], [-.1, .2, -1])], grip: [1.0, 1.25], turn: w * .03, head: [.05, .3] }; }
-    if (k == 'call') return plus(q, { ik: [null, H([.035, 1.595, .115], [.1, .95, -.12], [.05, .1, -1], [-.1, -1, .9])], grip: [.3, .75], head: [Math.sin(t * .6) * .22 - .06, Math.sin(t * 2.1) * .04], side: .02 });
+    if (k == 'call') return plus(q, { ik: [null, H([.132, 1.714, .278], [.1, .95, -.12], [.05, .1, -1], [-.1, -1, .9])], grip: [.3, .75], head: [Math.sin(t * .6) * .22 - .06, Math.sin(t * 2.1) * .04], side: .02 });
     if (k == 'talk') return plus(q, { arm: [.18 + Math.sin(t * 1.3) * .08, .42 + Math.sin(t * 2.1) * .16], elbow: [.6 + Math.sin(t * 1.7) * .2, 1.0 + Math.sin(t * 2.7) * .28], roll: [.2, .5], head: [Math.sin(t * .5) * .08, Math.sin(t * 1.9) * .06] });
     if (k == 'box') return plus(q, { ...CARRY, head: [0, .2] });
-    if (k == 'phone' || s?.news > 0) return plus(q, { ik: [null, LOOK], grip: [.3, .75], head: [-.1, .4] });
+    if (k == 'phone' || s?.news > 0) return plus(q, { ik: [null, p.mood ? { ...LOOK, t:[.415, 1.266, .10] } : LOOK], grip: [.3, .75], head: [-.1, .4] });
     if (k == 'type') return plus(q, { ik: [H([.37 + Math.sin(t * 7) * .008, 1.12 + Math.max(0, Math.sin(t * 9)) * .012, -.13], [.95, -.2, .3], [0, -1, 0]), H([.37, 1.12 + Math.max(0, Math.cos(t * 8)) * .012, .13], [.95, -.2, -.3], [0, -1, 0])], grip: [.35 + Math.sin(t * 11) * .1, .35 + Math.cos(t * 10) * .1], lean: .08, head: [.12, .22] });
     if (k == 'reach') { const w = ease(Math.sin(t * 1.1 + p.seed) * 1.6 + .5), h = p.goal?.k == 'coffee' ? 1.12 : 1.5; return plus(q, { ik: [H([mix(.3, .46, w), mix(1.15, h, w), -.17], [1, .1, .1], [0, -.3, 1]), H([mix(.3, .48, w), mix(1.12, h + .03, w), .17], [1, .1, -.1], [0, -.3, -1])], grip: [.5, .5], head: [0, mix(.15, 1.45 - h, w) * .6] }); }
     if (k == 'drink') { const b = ease(Math.sin(t * .9 + p.seed) * 2 - .6); return plus(q, { ik: [null, H(lerp3([.28, 1.14, .16], [.17, 1.53, .06], b), lerp3([.75, .2, -.7], [.3, .35, -.9], b), [-.7, 0, -.6])], grip: [.3, 1.0], head: [Math.sin(t * .4 + p.seed) * .3 * (1 - b), mix(.05, -.1, b)] }); }
@@ -168,6 +170,7 @@ const Base = (() => {
         h.box.visible = carry && !!K.has; h.phone.visible = busy && (a == 'call' || a == 'wait' && s.news > 0); h.bun.visible = a == 'eat' && busy; h.wrench.visible = a == 'fix' && busy; food.visible = a == 'eat'; br.visible = a == 'sweep' && busy;
         if (sat > .02) to(K, sat > .1 && seat || es > .4 ? act(K, 'rest', t, dt, s) : idle(t), dt, 5); else if (!here) to(K, gait(K, dt, carry && K.has), dt, 14); else to(K, act(K, a, t, dt, s), dt, 7);
         K.at(K.x, 0, K.z - .74 * es, K.ry); K.sh.material.opacity = .42 * (1 - es);
+        K.mood(busy ? a : 'walk', s, t);
         hands(K); if (br.visible) { const S = stick(Math.sin(t * 2.6)); K.root.localToWorld(va.set(...S.a)); K.root.localToWorld(vb.set(...S.b)); br.position.copy(vb); br.quaternion.setFromUnitVectors(UP, va.sub(vb).normalize()); }
         to(disp, plus(act(disp, 'type', t, dt), Math.sin(t * .23) > .55 ? { head: [-.5, .05] } : {}), dt, 5); disp.at(disp.x, 0, disp.z, disp.ry); hands(disp);
         const pass = pal(s.anya, t, dt, G.all, a == 'talk' && here, aph);

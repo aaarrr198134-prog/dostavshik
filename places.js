@@ -44,13 +44,17 @@
   const phoneM = () => part(b => { b.rbox('#15161a', .05, -.44, 0, .02, .17, .085, .02, .006); b.box('#9fd4ff', .064, -.43, 0, .002, .145, .07); });
   const SPOT = { wait: [0, .75, -up + .3], eat: [1.3, .55, -.75], rest: [-2.7, .28, -up], box: [0, 0, 0], sweep: [.2, .9, -up], cat: [-1.05, .75, Math.PI + .5], call: [-.3, .9, -up - .35], talk: [.75, .7, .25] };
   // st() сообщает, чем занят Костя: { act, k (0..1), clock (0..1), news, fat, top, bike }
-  Story.hub = st => ({ set: 'hub', d: 1e9, make(add) {
-    const s0 = st(), a = RIDER(s0.fat, { pack: 0, top: s0.top, smile: s0.psy > 30, sad: s0.psy <= 30 }), n = ANYA({ pack: 0 }), m = actor({ hair: '#22222a', skin: '#c98f68', top: '#e0ab12', bot: '#2c3240', smile: 1, sleeve: 1 }), p = actor({ hair: '#8a5a2c', skin: '#e0b090', top: '#1f5f66', stripe: '#c9d1cf', bot: '#39414f', fat: .1 }), v = bikeOf(s0.bike), cat = World.beast('cat', World.rng(5));
+  Story.hub = st => {
+    let portrait;
+    return { set: 'hub', d: 1e9, off() { portrait?.dispose(); }, make(add) {
+    const s0 = st(), a = RIDER(s0.fat, { pack: 0, ...Kostya.clothes(s0) }), n = ANYA({ pack: 0 }), m = actor({ hair: '#22222a', skin: '#c98f68', top: '#e0ab12', bot: '#2c3240', smile: 1, sleeve: 1 }), p = actor({ hair: '#8a5a2c', skin: '#e0b090', top: '#1f5f66', stripe: '#c9d1cf', bot: '#39414f', fat: .1 }), v = bikeOf(s0.bike), cat = World.beast('cat', World.rng(5));
+    portrait = Kostya.preview(a,s0);
     n.root.visible = s0.anya; add(a.root, n.root, m.root, p.root, v, cat); m.at(4.0, 0, -2.65, -up); n.at(1.15, 0, -1.7, -up - .5); p.at(-1.35, 0, -2.75, -up + .5); v.position.set(3.35, 0, .55); v.rotation.y = -.65; cat.scale.setScalar(.42); cat.position.set(-1.6, 0, 1.0); cat.rotation.y = .6;
     const ph = phoneM(), ph2 = phoneM(), food = part(b => { b.rbox('#f2efe6', 1.95, 1.07, .35, .34, .02, .24, .04, .005); b.add(HB, '#c98a45', 1.95, 1.13, .35, .24, .1, .16); b.add(HB, '#5f8038', 1.95, 1.115, .35, .25, .03, .17); b.add(S.cyl, '#f4f1ea', 1.72, 1.07, .5, .09, .13, .09); b.add(S.cyl, '#7a4a2c', 1.72, 1.12, .5, .095, .05, .095); }), box = part(b => pack(b, .42, .02, 0, 0, .85)), bite = part(b => b.add(HB, '#c98a45', .04, -.42, 0, .12, .1, .12)), broom = part(b => { b.kind = K.wood; b.add(S.cyl, '#b08a5c', 0, 0, 0, .035, 1.45, .035); b.kind = null; b.box('#c9a03a', 0, -.1, 0, .12, .2, .42); });
     a.arms[1].k.add(ph, bite); n.arms[1].k.add(ph2); a.chest.add(box); add(food, broom); let x = SPOT.wait[0], z = SPOT.wait[1], ry = SPOT.wait[2], cx = 0, wt = 0, sat = 0;
     return (t, k, dt = .016) => {
       const s = st(), act = s.act || 'wait'; n.root.visible = s.anya; let S0 = SPOT[act] || SPOT.wait; daylight(s.clock);
+      portrait.mood(act,s,t);
       if (act == 'box') { const q = (s.k * 4) % 2, there = q < 1; S0 = there ? [-1.4, -2.2, up] : [2.6, -.9, 0]; }
       const dx = S0[0] - x, dz = S0[1] - z, D = Math.hypot(dx, dz), going = D > .06; let want = S0[2];
       if (going) { const q = Math.min(D, dt * (act == 'box' ? 2.1 : 2.4)); x += dx / D * q; z += dz / D * q; want = Math.atan2(-dz, dx); wt += dt * 8; }
@@ -70,6 +74,7 @@
       const por = innerWidth < innerHeight; cx += (x - cx) * Math.min(1, dt * 2.2); const X = por ? cx : cx * .35 + .15;
       return [[X * .8 + Math.sin(t * .13) * .15, por ? 2.35 : 2.15, por ? 8.4 : 7.2], [X, por ? .62 : 1.12, -.6], por ? 31 : 30];
     };
-  } });
+    } };
+  };
 
 })();

@@ -32,6 +32,7 @@ const Comic = (() => {
   }
   const ik = (a, b, l, s) => { const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.min(Math.hypot(dx, dy), 2 * l - .5) || 1, h = Math.sqrt(l * l - d * d / 4), D = Math.hypot(dx, dy) || 1, ux = dx / D, uy = dy / D; return [[a[0] + ux * d / 2 - uy * h * s, a[1] + uy * d / 2 + ux * h * s], [a[0] + ux * d, a[1] + uy * d]]; };
   const rot = (p, a) => { const r = a * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); return [p[0] * c - p[1] * s, p[0] * s + p[1] * c]; };
+  const stripe = '#f3efdf', badge = '#ffc91f';
   const BASE = { skin: '#eab48c', top: '#1f7a80', bot: '#3a3f5c', shoe: '#f4f0e4', hair: '#5a3826', fat: 0, lean: 0, hip: [0, -112], legs: [[14, 0, -1], [-14, 0, -1]], arms: [[40, -120, 1], [-34, -112, 1]] };
   // Человек: стопы на нуле, смотрит вправо. arms и legs: куда тянутся кисть и стопа и в какую сторону сгиб, [дальняя, ближняя]
   function man(x, y, s, o) {
@@ -43,7 +44,7 @@ const Comic = (() => {
     t += limb([[2, -118], [2, -98]], fem ? 14 : 20 + 5 * f, o.skin) + F(tor, o.top);
     if (o.suit) t += F('M-2-104L20-104L14-60Z', '#fffaf0') + P('M8-100L15-98L14-66L9-58L5-68Z', '#c9352c', 2.4) + L('M-4-104L10-56L22-102M10-56L10 2', I, 3);
     if (o.shirt) t += P('M-6-106L8-94L20-104L16-86L8-92L-2-88Z', '#fff', 2.8) + P(`M6-90L13-90L${n(20 + 26 * f)}-44L${n(13 + 24 * f)}-34L${n(5 + 18 * f)}-44Z`, o.tie || '#b03a48', 2.8) + seq(3, i => L(`M${n(13 + 24 * f + 2 * i)} ${-24 + i * 10}l.1 0`, I, 4));
-    if (o.stripe) t += F(`M-40-66L${n(34 + 22 * f)}-66L${n(35 + 30 * f)}-54L-39-54Z`, '#f3efdf'); if (o.logo) t += C(12, -80, 8, 8, '#ffc91f', 2.6);
+    if (o.stripe) t += F(`M-40-66L${n(34 + 22 * f)}-66L${n(35 + 30 * f)}-54L-39-54Z`, stripe); if (o.logo) t += C(12, -80, 8, 8, badge, 2.6);
     t += F(fem ? 'M-11-102C-26-100-31-92-30-78C-29-60-22-46-25-26C-28-12-29-4-27 4L-15 4C-17-10-12-30-14-46C-18-66-20-84-11-102Z' : 'M-14-104C-32-102-40-94-40-78C-40-50-38-20-33 5L-17 5C-24-24-26-64-14-104Z', 'rgba(36,29,61,.2)') + P(tor, 'none', 4);
     if (o.bag) t += L('M-14-102C-2-84-4-54-22-38', I, 7) + L('M-14-102C-2-84-4-54-22-38', '#ffc91f', 2.6); const neck = [5, -140];
     return G(x, y, `${o.flip ? -s : s} ${s}`, A(o.cls || '', (o.back || '') + leg(0, 9) + arm(0, [16, -88]) + leg(1, -9) + G(hx, hy, 1, t, o.lean) + (o.mid || '') + G(...T(neck), 1.06, A(o.hcls || '', head(o)), (o.tilt || 0) + o.lean * .4) + arm(1, [-8, -86]) + (o.front || '')));
@@ -253,6 +254,7 @@ const Comic = (() => {
   }
   return {
     canSea, CH, EVE, SC, art, DEFS,
+    rider: { ink:I, skin:BASE.skin, hair:BASE.hair, top:RIDER.top, bot:RIDER.bot, shoe:BASE.shoe, stripe, badge, face:mood=>face(mood,false) },
     lesson: key => DEFS + '<svg viewBox="0 0 600 400" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">' + lesson(key, look()) + '</svg>', jar: k => `<svg viewBox="-84 -176 168 184" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${jar(k)}</svg>`, get on() { return !!cur; }, init(el, f, n) { box0 = el; look = f; who = n; }, isEve: id => !!EVE[id],
     play(id, tell, done) { cur = { shots: EVE[id] || CH.find(c => c.id == id).shots, i: 0, tell, done }; cur.pages = pages(cur.shots.length); show(); },
     next() { if (!cur) return; if (++cur.i >= cur.shots.length) this.stop(); else show(); },
