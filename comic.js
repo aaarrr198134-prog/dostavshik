@@ -107,6 +107,90 @@ const Comic = (() => {
   const burst = (x, y, c, k = 18) => F(seq(k, i => { const a = i / k * Math.PI * 2, b = a + Math.PI / k; return `M${x} ${y}L${n(x + Math.cos(a) * 700)} ${n(y + Math.sin(a) * 700)}L${n(x + Math.cos(b) * 700)} ${n(y + Math.sin(b) * 700)}Z`; }), c);
 
   // ---------- кадры ----------
+  // Школа курьера. Та же экипировка и внешность героя, что и в сюжетных главах.
+  function lesson(key, body) {
+    const red = '#ee4050', yellow = '#ffd21f', white = '#fffaf0', teal = '#16897f';
+    const road = (time = 'day') => street(time, { g: 255 }) + R(-8,296,616,115,'#737892',3) +
+      seq(6,i => R(12+i*110,371,60,8,white,0));
+    const action = (color,x=300,y=210) => R(0,0,600,400,color,0) +
+      burst(x,y,'rgba(255,250,240,.42)',18) + dots('M0 0H600V400H0Z',2);
+    const ride = (x=145,y=355,z=.85,lean=7,foe=false) => G(x,y,z,
+      (foe ? escoot() : kick()) + mans(foe ? NINJA : RIDER,-12,-12,1,{
+        ...(foe ? {} : { ...body, helmet:white, mood:lean < 0 ? 'wow' : 'grin' }),
+        lean, hip:[-3,-108], legs:[[19,-2,-1],[-32,-2,-1]], arms:[[67,-126,1],[55,-123,1]]
+      }));
+    const alarm = (x,y) => G(x,y,1,C(0,0,33,33,red,5) + boom('!',0,19,58,0,white));
+    const ring = () => C(419,331,105,24,red,3)+C(419,331,82,16,'#737892',2)+C(419,331,46,9,white,0);
+    const snow = () => seq(60,i=>C(i*137%600,i*73%300,2+i%4,2+i%4,white,0));
+    const arrow = (x,y,dir) => G(x,y,dir+' 1',P('M-65 12V-9H8V-37L62 1L8 38V12Z',yellow,5));
+    const cone = (x,y) => G(x,y,1,P('M-22 0L-5-67H5L22 0Z','#fa611c')+
+      F('M-13-28L-9-44H9L13-28Z',white)+R(-28,-7,56,11,I,0,3));
+    const pair = (happy=false) => mans(DISP,438,451,1.24,{ flip:1, mood:'grin', arms:[[62,-169,1],[107,-215,1]],hcls:'cm-nod' })+
+      mans(RIDER,159,456,1.22,{...body,helmet:white,mood:happy?'joy':'wow',arms:[[75,-151,1],[-15,-126,1]]});
+    switch (key) {
+      case 'start': return road('day') + pair() + boom('ПЕРВЫЙ ВЫЕЗД',299,67,48,-4);
+      case 'turn': return road() + R(263,62,20,244,'#575670',4) +
+        R(118,46,311,86,teal,5,11) + R(118,131,311,86,'#4261a6',5,11) +
+        arrow(196,88,-1)+arrow(348,174,1)+ride(117,372,.72)+
+        mans(DISP,475,356,.91,{flip:1,mood:'smile',arms:[[103,-193,1],[44,-115,1]]});
+      case 'boost': return action('#f6b343',78,302)+speed(85,388,17)+
+        ride(340,385,1.13,15)+boom('РЫВОК!',182,96,59,-9,white)+
+        R(72,233,134,42,I,3,14)+seq(4,i=>R(80+i*31,240,26,28,i===3?'#746884':'#7cefa0',0,6));
+      case 'walk': return road()+seq(6,i=>P('M'+(203+i*65)+' 301h34l-34 105h-46Z',white,1))+
+        ride(106,348,.72,-7)+mans(KOSTYA,407,358,.99,{flip:1,mood:'smile',legs:[[49,-1,-1],[-45,-2,-1]],arms:[[80,-204,1],[-40,-110,1]]})+alarm(311,109);
+      case 'traffic': return road('eve')+G(277,196,.84,
+        P('M0 68L45 53L85 0H252L295 62L356 77V137H0Z','#f3ab33',5)+
+        P('M68 55L95 11H157V55ZM172 11H241L274 55H172Z','#42596c',4)+
+        R(5,100,341,10,white,2)+wheel(67,135,31)+wheel(286,135,31)+R(325,82,28,15,yellow,2))+
+        ride(151,370,.84,-9)+boom('БИ-БИ!',411,147,51,-8);
+      case 'tram': return road()+L('M0 311H600M0 329H600',I,6)+L('M0 37H600',I,5)+
+        L('M388 128L333 74L397 38L457 74L388 128',I,7)+
+        R(205,113,480,184,'#da4035',6,29)+R(209,126,462,92,'#ffecbb',3,12)+
+        seq(6,i=>R(219+i*70,137,59,68,'#304d61',4,8))+R(202,225,406,11,'#ffecbb',2)+
+        seq(4,i=>C(267+i*94,299,17,17,I,3))+ride(134,382,.8,-7)+boom('ДЗЫНЬ!',125,95,45,-8);
+      case 'hole': return road()+C(406,334,114,34,'#c7c5c6',5)+C(406,334,94,24,I,3)+
+        cone(286,354)+cone(552,329)+ride(146,339,.83,-8)+alarm(411,225);
+      case 'stairs': return road()+P('M225 378L600 41V400H225Z','#d4c7b9')+
+        seq(6,i=>R(254+60*i,334-42*i,64,69+42*i,'#b3a5a1',4))+
+        L('M236 255L579 15M270 236V327M532 53V173',I,8)+
+        mans(RIDER,163,358,.95,{...body,mood:'wow',helmet:white,lean:6,arms:[[93,-153,1],[52,-148,1]]})+G(229,274,.69,kick(),-23);
+      case 'works': return road() + ride(120,356,.79,-4)+seq(2,i=>R(301+205*i,228,17,114,I))+
+        R(241,201,333,67,white,5,3)+seq(5,i=>F('M'+(246+64*i)+' 264l28-60h29l-28 60Z',red))+
+        cone(285,371)+cone(507,349)+arrow(407,138,-1);
+      case 'water': return road('rain') + R(0,0,600,400,'rgba(59,89,158,.15)',0)+
+        C(408,338,164,34,'#729cc1')+waves(325,360,10,'#b6e4ff')+ride(174,356,.9,-8)+
+        L(seq(53,i=>'M'+(i*137%620)+' '+(i*49%360)+'l-10 24'),'#e5f7ff',3)+boom('ПЛЮХ!',423,196,48,-7,'#98e6fe');
+      case 'slip': return road('rain')+snow()+P('M201 348L258 311L486 297L591 321L551 361L343 378Z','#9ae3ff',4)+
+        L('M256 346l75-15M346 352l104-23M481 336l41-12',white,7)+ride(119,363,.82,-9)+boom('ЛЁД!',385,226,65,-10,white);
+      case 'icicle': return road('rain')+snow()+R(318,-9,301,71,'#657585',4,8)+
+        P('M310 50Q345 4 421 31T618 32V74H310Z',white,4)+
+        seq(4,i=>P('M'+(338+i*73)+' 73h47l-28 '+(45+i%2*34)+'Z','#91d7f3'))+
+        ring()+L('M404 132v42M372 165v51M470 136v66',white,6)+P('M396 182L451 164L425 304Z','#8cd3f9',5)+
+        F('M409 188L435 180L425 248Z',white)+ride(148,369,.84,-9)+alarm(275,137);
+      case 'cat': return road('eve')+ride(136,349,.87,-5)+G(429,302,1.09,
+        L('M36 5Q83-29 70-67T100-99',I,17)+C(0,5,55,33,I)+
+        L('M-34 17L-66 44M22 19L57 43M-12 20L-9 47',I,16)+P('M-92-41L-94-80L-67-60L-30-80L-30-34Z',I)+
+        C(-61,-32,41,34,I)+C(-78,-36,8,12,yellow,0)+C(-48,-36,8,12,yellow,0)+C(-65,-22,5,4,'#ffa0a1',0))+boom('МЯУ!',423,122,53,-7,white);
+      case 'dog': return road()+speed(244,370,9)+G(137,299,1.04,
+        L('M-38 0Q-88-8-86-52','#b36334',19)+C(0,2,68,31,'#b36334',5)+
+        L('M-42 14L-96 37M41 14L93 36',I,21)+L('M-42 14L-96 37M41 14L93 36','#b36334',12)+
+        C(57,-29,42,38,'#d78945',5)+C(35,-57,25,17,'#704227')+
+        C(90,-15,28,18,'#ffda9d')+C(111,-25,10,9,I)+C(71,-41,6,6,I,0)+F('M78 0Q81 35 93 23L95 0Z',red))+
+        ride(438,357,.91,14)+boom('ГАВ!',144,151,61,-10);
+      case 'ball': return road()+ride(142,349,.88,-4)+
+        L('M247 321Q361 78 565 302',white,6,'stroke-dasharray="14 16"')+
+        G(399,215,1.14,C(0,0,56,56,white,5)+seq(5,i=>G(0,0,1,P('M0-15L-17-33L-10-52L13-51L18-32Z',I,1),i*72))+
+        P('M-21-5L0-24L22-5L13 19H-15Z',I,3))+C(398,336,51,10,'#525572',0);
+      case 'bird': return road()+ring()+ride(154,366,.88,-9)+G(390,97,1,
+        P('M0 14Q-41-57-160-54Q-61-12-47 27Q10 51 84 21L108-9L59 1Q80-56 158-71Q54-81 17 6Z',white,5)+
+        C(-32,8,23,22,white)+C(-38,6,5,5,I,0)+P('M-54 4L-88 20L-48 18Z',yellow,3))+
+        L('M412 162v47M433 184v45',white,6)+C(418,253,13,16,white,3);
+      case 'feint': return action('#fe895b',284,270)+speed(212,369,8)+ride(165,359,.79,15,true)+
+        ride(431,379,.9,-10)+alarm(204,101)+boom('ГАЗ',89,76,45,-5)+boom('ТОРМОЗ',425,70,53,4,white);
+      case 'counter': return SC.shove();
+      case 'finish': return road('eve')+pair(true)+boom('ПОЕХАЛИ!',305,71,55,-5);
+    }
+  }
   const SC = {
     desk: () => office() + man(262, 392, 1.02, { ...KOSTYA, mood: 'tired', hip: [0, -92], lean: 7, tilt: 6, legs: [[66, 4, -1], [54, 6, -1]], arms: [[92, -126, 1], [88, -122, 1]], hcls: 'cm-nod', back: P('M-66-176C-76-176-78-164-74-150L-58-84L-34-84L-44-168C-46-176-56-178-66-176Z', '#3b4060', 4) }) + R(300, 276, 260, 16, '#c99a68', 4, 3) + R(318, 292, 14, 120, '#8d6a4c', 3) + R(520, 292, 14, 120, '#8d6a4c', 3) + P('M424 152L540 146L544 240L428 244Z', '#33304d', 4, '') + F('M432 160L532 155L536 232L436 236Z', '#bfe6ff') + L('M444 178l56-3M444 192l74-4M444 206l40-2M444 220l66-3', '#6f9ac0', 5) + R(476, 242, 16, 34, '#33304d', 3) + P('M350 270L402 270L406 277L346 277Z', '#fffaf0', 3) + seq(6, i => R(300 + i % 2 * 5 - 0, 266 - i * 8, 44, 8, i % 2 ? '#fffaf0' : '#efe6d2', 2.6)) + A('cm-shake', boom('тук-тук', 392, 236, 24, -6, '#fffaf0')) + C(544, 76, 26, 26, '#fffaf0', 4) + L('M544 76v-16M544 76l11 6', I, 4),
     donut: () => R(0, 0, 600, 400, '#b9c6d8', 0) + burst(330, 200, 'rgba(255,250,240,.28)') + dots('M0 0H600V400H0Z', 2) + man(280, 560, 1.72, { ...KOSTYA, mood: 'chew', rosy: 1, arms: [[84, -190, 1], [58, -236, 1]], over: [null, donut(1.15)], hcls: 'cm-nod' }) + P('M388 330L590 322L600 410L380 410Z', '#ff9db8', 4) + F('M388 330L590 322L591 336L388 344Z', '#ffc4d4') + G(428, 322, 1.5, donut(1)) + G(480, 316, 1.5, donut(1)) + G(532, 318, 1.5, donut(1)) + A('cm-fly', C(452, 196, 8, 8, '#fffaf0', 3) + L('M449 196l.1 0M455 196l.1 0', I, 3) + L('M392 226l34-18M396 240l30-10', I, 3.4)) + boom('ПЫНЬ!', 478, 160, 34, 8),
@@ -168,7 +252,8 @@ const Comic = (() => {
     [...box0.querySelectorAll('.cm-pan')].forEach((e, j) => { e.hidden = pg[0] + j > cur.i; e.classList.toggle('now', pg[0] + j == cur.i); }); const t = [...(h.say || []).map(s => s[0]), h.cap || ''].join(' ').replaceAll('{n}', who()); cur.t = 0; cur.d = 2.4 + t.length * .055; Sound.rain(!!h.wet); cur.tell(t, cur.i, S.length, h);
   }
   return {
-    canSea, CH, EVE, SC, art, DEFS, jar: k => `<svg viewBox="-84 -176 168 184" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${jar(k)}</svg>`, get on() { return !!cur; }, init(el, f, n) { box0 = el; look = f; who = n; }, isEve: id => !!EVE[id],
+    canSea, CH, EVE, SC, art, DEFS,
+    lesson: key => DEFS + '<svg viewBox="0 0 600 400" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">' + lesson(key, look()) + '</svg>', jar: k => `<svg viewBox="-84 -176 168 184" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${jar(k)}</svg>`, get on() { return !!cur; }, init(el, f, n) { box0 = el; look = f; who = n; }, isEve: id => !!EVE[id],
     play(id, tell, done) { cur = { shots: EVE[id] || CH.find(c => c.id == id).shots, i: 0, tell, done }; cur.pages = pages(cur.shots.length); show(); },
     next() { if (!cur) return; if (++cur.i >= cur.shots.length) this.stop(); else show(); },
     tick(dt) { if (cur && cur.i < cur.shots.length - 1 && (cur.t += dt) > cur.d) this.next(); }, // последний кадр ждёт читателя
@@ -177,3 +262,57 @@ const Comic = (() => {
     stop() { if (!cur) return; const d = cur.done; cur = null; box0.innerHTML = ''; Sound.rain(false); d(); }
   };
 })();
+
+// Отдельный выпуск. Его можно открыть и закрыть поверх паузы или первого заказа.
+// Сюжет, прогресс и часы смены при чтении остаются на месте.
+function roadSchool($) {
+  const pages = [
+    ['start','Первый выезд','Сумку застегнул? До первого заказа успеем сделать круг. Я покажу, где притормозить, а где пригодится рывок.'],
+    ['turn','Три улицы','Едешь сам, держишься справа. До перекрёстка нажми «Влево» или «Вправо». Передумал? Нажми другую стрелку, и поедешь прямо.'],
+    ['boost','Рывок','Держи «Быстрее». Отпустишь — начнётся зарядка. Дождись жёлтой кнопки. Поездки и бассейн развивают выносливость, и рывок длится дольше.'],
+    ['walk','Пешеходы','Видишь, человек уже на переходе? Держи «Тормоз» и пропусти его. Если ты занял место первым, прохожий подождёт. За наезд потеряешь часть чаевых.'],
+    ['traffic','Машины и автобусы','Перед перекрёстком проверь обе полосы. По ближней едут вправо, по дальней влево. Тесно? Остановись перед зеброй. Через пару секунд водители начнут уступать.'],
+    ['tram','Трамвай','Слышишь звонок? У трамвая свои пути. Пропусти вагон, проверь вторую колею и только потом отпускай тормоз.'],
+    ['hole','Открытый люк','Поймал взглядом конусы? Заранее сбрось скорость. На малом ходу ты сам обогнёшь люк. Потом снова разгоняйся.'],
+    ['stairs','Горка и лестница','На подъёме потеряешь скорость, а на лестнице понесёшь транспорт в руках. Видишь ровную улицу рядом? Сверни заранее.'],
+    ['works','Дорожные работы','За щитом перекопали всю дорогу. Выбирай соседнюю улицу. Не успел свернуть? Пройдёшь по тротуару пешком, только время потеряешь.'],
+    ['water','Лужи и дождь','Лужа гасит скорость. Лучше объедь её по другой улице или прибереги рывок на выезд. В дождь начинай тормозить раньше.'],
+    ['slip','Гололёд','Зимой лужи замерзают. На льду тормоз не сработает. Сбавь скорость до ледяного пятна или выбери другую улицу.'],
+    ['icicle','Сосульки','Смотри под карниз! Красное кольцо показывает, куда упадёт лёд. Остановись перед ним и дождись, пока сосулька разобьётся.'],
+    ['cat','Чёрная кошка','Кошка собралась перебежать дорогу. Сбавь скорость, пропусти её и отпускай тормоз, когда хвост скроется с твоей полосы.'],
+    ['dog','Погоня','Пёс увязался за тобой? Оторвись рывком. Если заряд на нуле, резко затормози, когда он догонит. Пёс проскочит мимо.'],
+    ['ball','Мяч со двора','Ребята гоняют мяч туда и обратно. Притормози и дождись, пока он отскочит от твоей полосы. Теперь проезжай!'],
+    ['bird','Чайка','И сверху поглядывай! Чайка целится в красный круг. Измени темп тормозом или рывком, чтобы в момент попадания оказаться вне круга.'],
+    ['feint','Ниндзя','Как только ниндзя замахнётся и над ним появится знак, дай газ и сразу тормози! Он промахнётся. Береги для него заряд.',true],
+    ['counter','Ответный толчок','На третьем этапе сможешь дать сдачи. Подними силу и реакцию до 7-го уровня. Когда ниндзя поравняется с тобой, нажми «Толкнуть» или пробел.'],
+    ['finish','К первому адресу','За поворотом уже ждёт клиент. Последний поворот к его дому ты сделаешь сам. Проверь время и вези заказ. Удачи!']
+  ];
+  const book = $('school'), select = $('schoolTopic'), next = $('schoolNext');
+  let i = 0;
+  pages.forEach(([,title], j) => select.add(new Option(title, j)));
+  function show(n) {
+    if (n >= pages.length) return book.close();
+    i = Math.max(0, n);
+    const [key, , line, gas] = pages[i];
+    select.selectedIndex = i;
+    $('schoolCount').textContent = (i + 1) + ' / ' + pages.length;
+    $('schoolSpeech').textContent = line;
+    $('schoolArt').innerHTML = Comic.lesson(key);
+    $('schoolKeys').hidden = !gas;
+    $('schoolPrev').disabled = i === 0;
+    next.textContent = i + 1 === pages.length ? 'Готово' : 'Дальше';
+  }
+  $('schoolPrev').onclick = () => show(i - 1);
+  next.onclick = $('schoolArt').onclick = () => show(i + 1);
+  $('schoolClose').onclick = () => book.close();
+  select.onchange = () => show(select.selectedIndex);
+  book.addEventListener('keydown', e => {
+    if (e.target === select) return;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      show(i + (e.key === 'ArrowRight' ? 1 : -1));
+    }
+  });
+  book.onclose = () => { $('schoolArt').textContent = ''; };
+  return () => { show(0); book.showModal(); next.focus({preventScroll:true}); };
+}

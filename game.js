@@ -68,7 +68,7 @@ const UPS = [
 // Способности растут сами: by говорит, от чего, need: сколько нужно на каждый уровень. Рост рассчитан на три года игры, это 60 дней и примерно 450 заказов
 const HERO = [
   { k: 'legs', n: 'Ноги', d: 'Обычный ход быстрее на 3%', by: 'trips', need: [2, 11, 33, 68, 113, 163, 220, 285, 358, 430], i: 'M9 3v8l-3 9h5M15 3v8l3 9h-5M9 11h6' },
-  { k: 'stam', n: 'Выносливость', d: 'Сил на рывок больше на 10%. Вечер в бассейне идёт за 4 поездки', by: 'pool', need: [4, 18, 43, 78, 123, 173, 230, 295, 368, 440], i: 'M12 20C5 15 3 11 3 8a4.5 4.5 0 0 1 9-1 4.5 4.5 0 0 1 9 1c0 3-2 7-9 12z' },
+  { k: 'stam', n: 'Выносливость', d: 'За уровень длительность рывка растёт на 10%, скорость зарядки на 5%. Бассейн даёт опыт за 4 поездки.', by: 'pool', need: [4, 18, 43, 78, 123, 173, 230, 295, 368, 440], i: 'M12 20C5 15 3 11 3 8a4.5 4.5 0 0 1 9-1 4.5 4.5 0 0 1 9 1c0 3-2 7-9 12z' },
   { k: 'power', n: 'Сила', d: 'По лестницам и ремонту идёт быстрее на 7%. Вечер в спортзале идёт за 4 поездки', by: 'gym', need: [5, 25, 60, 108, 168, 240, 320, 390, 450, 510], i: 'M4 9v6M7 7v10M17 7v10M20 9v6M7 12h10' },
   { k: 'react', n: 'Реакция', d: 'После помех приходит в себя быстрее на 6%', by: 'dodge', need: [40, 160, 400, 800, 1350, 2100, 3000, 4000, 5100, 6250], i: 'M12 7v5l4 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18' },
   { k: 'agil', n: 'Ловкость', d: 'Легче увернуться от зверей, мяча и птиц', by: 'dodge', need: [80, 250, 600, 1100, 1750, 2600, 3600, 4700, 5900, 7250], i: 'M4 17c4 0 4-10 8-10s4 10 8 10M17 14l3 3-3 3' },
@@ -236,7 +236,7 @@ function applyTheme(name, wet) {
 }
 // Сохраняем состояние курьера и уже пройденные препятствия, без объектов Three.js.
 // План улиц воспроизводится по seed заказа. Движущийся транспорт создаётся заново.
-const TRIP_KEYS = ['s', 'street', 'x', 'speed', 'path', 'q', 'to', 'pend', 'crossed', 'head', 'off', 'y', 'pitch', 'carry', 'swerve', 'energy', 't', 'hp', 'fine', 'inv', 'stun', 'fix', 'slowT', 'slowK', 'hits', 'dodge', 'push', 'njT', 'birdT', 'level'];
+const TRIP_KEYS = ['s', 'street', 'x', 'speed', 'path', 'q', 'to', 'pend', 'crossed', 'head', 'off', 'y', 'pitch', 'carry', 'swerve', 'energy', 't', 'hp', 'fine', 'inv', 'stun', 'fix', 'slowT', 'slowK', 'hits', 'dodge', 'push', 'njT', 'birdT', 'level', 'winterHazards', 'iceWarn'];
 function checkpoint() {
   if (mode != 'ride' || R.bot || R.done) return;
   const trip = { o: R.o, used: [] };
@@ -255,9 +255,15 @@ function resumeTrip() {
 }
 function newRun(o, bot, trip) {
   dropChunks(); parts.splice(0).forEach(p => scene.remove(p.m));
-  R = { slowT: 0, slowK: 1, dodge: 0, birdT: 7 + Math.random() * 6, o, bot, s: bot && mode == 'menu' ? stillS() : 7, still: !!bot && mode == 'menu', street: 1, x: 0, speed: 0, path: null, q: 0, energy: 1, boost: false, brake: false, boosting: false, t: 0, hp: bot ? 100 : save.hp, fine: 0, inv: 0, stun: 0, fix: !bot && save.hp <= 0 ? 5 : 0, off: 0, head: 0, lean: 0, camX: 0, shake: 0, hits: 0, fin: 0, done: false, plans: [], npc: [], npcT: 0, njT: bot && mode == 'menu' ? 5 : 9 + Math.random() * 9, freeSt: 1, rnd: World.rng(o.seed), level: bot && mode == 'menu' ? 3 : level(), builtW: viewW / 2, steps: 0 };
+  R = { winterHazards: !trip, iceWarn: null, slowT: 0, slowK: 1, dodge: 0, birdT: 7 + Math.random() * 6, o, bot, s: bot && mode == 'menu' ? stillS() : 7, still: !!bot && mode == 'menu', street: 1, pend: 1, x: RIDE_X, speed: 0, path: null, q: 0, energy: 1, boost: false, brake: false, boosting: false, t: 0, hp: bot ? 100 : save.hp, fine: 0, inv: 0, stun: 0, fix: !bot && save.hp <= 0 ? 5 : 0, off: 0, head: 0, lean: 0, camX: 0, shake: 0, hits: 0, fin: 0, done: false, plans: [], npc: [], npcT: 0, njT: bot && mode == 'menu' ? 5 : 9 + Math.random() * 9, freeSt: 1, rnd: World.rng(o.seed), level: bot && mode == 'menu' ? 3 : level(), builtW: viewW / 2, steps: 0 };
   if (trip) {
     for (const k of TRIP_KEYS) if (k in trip) R[k] = trip[k];
+    if (!R.path) R.x = STREETS[R.street] + RIDE_X;
+    else if (!R.path.onLane) {
+      const fraction = R.path.d / R.path.L, i = Math.floor(R.path.pts[0][1] / SEG);
+      R.path = turnPath(STREETS[R.street], STREETS[R.to], i * SEG, i < o.n - 1 && World.isRail(o.seed, i));
+      R.head = followPath(R, R.path.L * fraction);
+    }
     for (const [i, j, kind] of trip.used) {
       const item = plan(i)[kind][j];
       if (item) item[kind == 'crit' ? 'over' : 'hit'] = 1;
@@ -281,6 +287,15 @@ function plan(i) {
       }
     }
     p.crit = [null, null, null]; if (n > 0 && n < o.n) for (let k = 0; k < 3; k++) { const f = p.feats[k]; if (!f && r.chance(R.still ? .8 : .3 + R.level * .02)) { const kind = r.pick(['dog', 'cat', 'ball']); p.crit[k] = { kind, u: kind == 'dog' ? r.range(4, 7) : r.range(9, 14), side: r.pick([-1, 1]) }; } }
+    // Своё зерно не сдвигает остальные кварталы. Безопасный маршрут остаётся свободным.
+    if (!R.still && R.winterHazards && THEMES[o.theme].snow && n % 3 === 1 && n < o.n) {
+      const order = [0, 1, 2].filter(k => k !== R.freeSt && World.eaves(n, k, p, o.seed));
+      if (order.length) {
+        const k = World.rng(o.seed + 157 * n).pick(order);
+        p.feats[k] = { kind: 'icicle', u: 15.1, side: World.eaves(n, k, p, o.seed) };
+        p.crit[k] = null;
+      }
+    }
     R.plans.push(p);
   }
   return R.plans[i];
@@ -291,6 +306,7 @@ function syncChunks() {
   for (const [i, c] of chunks) if (i < a || i > b) { free(c); chunks.delete(i); }
   for (let i = a; i <= b; i++) if (!chunks.has(i)) {
     const c = World.chunk(i, plan(i), R.o.theme, R.builtW, R.level, R.o.seed, R.warm); scene.add(c.grp); chunks.set(i, c); if (c.job) jobs.push(c);
+    c.plan.feats.forEach((f, k) => { if (f?.kind === 'icicle' && !f.hit) hangIce(c, f, k); });
     c.crit = []; c.plan.crit.forEach((q, k) => { if (!q || q.over) return; const a = { ...q, q, k, s: i * SEG + q.u, x: STREETS[k] + q.side * 2.45, t: 0, st: 0, ph: 0, sd: q.side }, r = World.rng(i * 7 + k), w = THEMES[R.o.theme].snow;
       const put = (m, x, ry, sc) => { m.position.set(STREETS[k] + x, .1, -a.s); m.rotation.y = ry; if (sc) m.scale.setScalar(sc); scene.add(m); return m; };
       if (q.kind == 'ball') { a.o = [put(World.ball(), 0, 0), put(World.person(r, w), -2.5, 0, .78), put(World.person(r, w), 2.5, Math.PI, .78)]; a.t = r() * 3; } else a.o = [put(World.beast(q.kind, r), q.side * 2.45, q.side > 0 ? Math.PI : 0)];
@@ -301,18 +317,57 @@ function syncChunks() {
   jobs = jobs.filter(c => { if (chunks.get(c.i) != c) return false; if (!c.job(c.i <= need ? 1e9 : performance.now() + 2.5)) return true; c.job = null; return false; });
   R.warm = 1;
 }
-function bezier(x0, x1, s0, rail = false) { // S-образный поворот с длиной по точкам
-  // Через выделенные пути едем по диагонали, без движения вдоль рельса.
-  const bend = rail ? 2.4 : 5.6;
-  const P = [[x0, s0], [x0, s0 + bend], [x1, s0 + (8 - bend)], [x1, s0 + 8]], pts = []; let L = 0, px, ps;
-  for (let i = 0; i <= 28; i++) { const t = i / 28, a = (1 - t) ** 3, b = 3 * t * (1 - t) ** 2, c = 3 * t * t * (1 - t), d = t ** 3, x = a * P[0][0] + b * P[1][0] + c * P[2][0] + d * P[3][0], s = a * P[0][1] + b * P[1][1] + c * P[2][1] + d * P[3][1]; if (i) L += Math.hypot(x - px, s - ps); px = x; ps = s; pts.push([x, s, L]); }
-  return { pts, L, d: 0 };
+// Центр колеи курьера на своей половине продольной улицы.
+const RIDE_X = .85;
+function turnPath(x0, x1, base, rail, dir = 1, offset = RIDE_X) {
+  const x = x0 + dir * offset, end = x1 + dir * offset;
+  const start = base + (dir > 0 ? BLOCK : SEG), finish = start + dir * (SEG - BLOCK);
+  const pts = [];
+  let L = 0;
+  function point(a, b) {
+    const prev = pts[pts.length - 1];
+    if (prev) L += Math.hypot(a - prev[0], b - prev[1]);
+    pts.push([a, b, L]);
+  }
+  if (rail) {
+    // Выделенные пути пересекаем по диагонали, не едем вдоль рельсов.
+    for (let k = 0; k <= 28; k++) {
+      const t = k / 28, h = t * t * (3 - 2 * t);
+      point(x + (end - x) * h, start + dir * (7.2 * t + .8 * h));
+    }
+  } else {
+    // Две скруглённые дуги соединяет отрезок вдоль попутной полосы.
+    const d = Math.sign(end - x), lane = base + (d > 0 ? World.LANES.carNear : World.LANES.carFar);
+    const r = 1.65;
+    point(x, start);
+    for (let k = 0; k <= 7; k++) {
+      const t = k / 7;
+      point(x + d * r * t*t, lane - dir * r * (1-t)**2);
+    }
+    for (let k = 1; k < 12; k++) point(x + d*r + (end-x-2*d*r)*k/12, lane);
+    for (let k = 0; k <= 7; k++) {
+      const t = k / 7;
+      point(end - d * r * (1-t)**2, lane + dir * r * t*t);
+    }
+    point(end, finish);
+  }
+  return { pts, L, d: 0, onLane: true };
+}
+function followPath(rider, distance) {
+  const p = rider.path;
+  p.d += distance;
+  let k = 1;
+  while (k < p.pts.length - 1 && p.pts[k][2] < p.d) k++;
+  const a = p.pts[k - 1], b = p.pts[k], t = clamp((p.d - a[2]) / (b[2] - a[2]), 0, 1);
+  rider.x = a[0] + (b[0] - a[0]) * t;
+  rider.s = a[1] + (b[1] - a[1]) * t;
+  return Math.atan2(b[0] - a[0], b[1] - a[1]);
 }
 const nextCross = () => { let i = Math.floor(R.s / SEG); if (R.path || R.s - i * SEG > BLOCK + 3) i++; return i; };
 function hintUpdate() {
   hint.visible = false; if (!R || !R.q || mode != 'ride' || R.done) return;
   const i = nextCross(); if (i >= R.o.n - 1) return;
-  const to = clamp(R.pend + R.q, 0, 2), b = bezier(STREETS[R.pend], STREETS[to], i * SEG + BLOCK, chunks.get(i)?.rail).pts, v = [], w = .3, y = .22;
+  const to = clamp(R.pend + R.q, 0, 2), b = turnPath(STREETS[R.pend], STREETS[to], i * SEG, chunks.get(i)?.rail).pts, v = [], w = .3, y = .22;
   const n = b.map((p, k) => { const a = b[Math.max(0, k - 1)], c = b[Math.min(28, k + 1)], l = Math.hypot(c[0] - a[0], c[1] - a[1]); return [(c[1] - a[1]) / l, -(c[0] - a[0]) / l]; });
   const E = 25; for (let k = 0; k < E; k++) { const A = [b[k][0] + n[k][0] * w, y, -(b[k][1] + n[k][1] * w)], B = [b[k][0] - n[k][0] * w, y, -(b[k][1] - n[k][1] * w)], C = [b[k + 1][0] + n[k + 1][0] * w, y, -(b[k + 1][1] + n[k + 1][1] * w)], D = [b[k + 1][0] - n[k + 1][0] * w, y, -(b[k + 1][1] - n[k + 1][1] * w)]; v.push(...A, ...B, ...C, ...B, ...D, ...C); }
   const e = b[E], h = 1.1; v.push(e[0] - h, y, -e[1], e[0] + h, y, -e[1], e[0], y, -(e[1] + 1.9));
@@ -339,10 +394,68 @@ function hurt(d, text, stun, soft, how, side = Math.random() < .5 ? -1 : 1) { //
   sad(soft ? 2.5 : 4); day.tire(soft ? 2 : 4); if (R.hp <= 0) { R.fix = 5; hero.userData.reset(); sad(8); float('Ремонт на дороге', -30); tip('', Ride() + ' сломался. Ремонт на месте займёт 15 минут'); }
 }
 const sad = v => { if (mode == 'ride' && day.mind(-v * (1 - G.calm))) tip('', nick() + ' выгорел. После этого заказа он поедет домой'); }; // неприятности бьют по настроению
+// Сосулька срывается с карниза. Круг и момент удара фиксируем при въезде,
+// поэтому изменение скорости после предупреждения позволяет избежать удара.
+const shardGeo = new T.ConeGeometry(.31, 1.65, 6).rotateX(Math.PI);
+const shardMat = new T.MeshPhongMaterial({ color: '#b8ecff', emissive: '#497ca6', flatShading: true });
+const frostGeo = new T.IcosahedronGeometry(.36, 0);
+const warningGeo = new T.RingGeometry(1.02, 1.28, 40).rotateX(-Math.PI / 2);
+const warningMat = new T.MeshBasicMaterial({ color: '#ff304b', toneMapped: false });
+const countdownMat = new T.MeshBasicMaterial({ color: '#fff3bd', toneMapped: false });
+function hangIce(c, f, k) {
+  const ice = new T.Group(), root = new T.Group();
+  for (const [x, y, z, size] of [[-.36, .14, 0, .7], [.28, .23, .15, .55], [0, -.07, 0, 1.23]]) {
+    const m = new T.Mesh(shardGeo, shardMat);
+    m.scale.setScalar(size); m.position.set(x, y, z); ice.add(m);
+  }
+  const cap = new T.Mesh(frostGeo, shardMat);
+  cap.position.y = .74; cap.scale.set(1.95, .75, 1.28); ice.add(cap);
+  const ring = new T.Mesh(warningGeo, warningMat), timer = new T.Mesh(warningGeo, countdownMat);
+  root.position.set(STREETS[k] + RIDE_X, 0, -f.u);
+  ring.position.y = .14; timer.position.y = .16;
+  root.add(ice, ring, timer); c.grp.add(root);
+  c.ice = { ice, ring, timer, root, k, f };
+  positionIce(c);
+}
+function positionIce(c) {
+  const { ice, ring, timer, root, k, f } = c.ice;
+  const w = R.iceWarn, active = w?.i === c.i && w.k === k;
+  const left = active ? w.at - R.t : Infinity, drop = clamp(1 - left / .78, 0, 1);
+  root.visible = !f.hit && (active || R.s <= c.i * SEG + f.u);
+  ring.visible = timer.visible = active;
+  if (active) timer.scale.setScalar(.78 * clamp(left / w.lead, 0, 1));
+  ice.position.set((f.side * 2.46 - RIDE_X) * (1 - drop), 6.05 - 5 * drop * drop, 0);
+  ice.rotation.z = active ? .13 * Math.sin(R.t * 25) * (1 - drop) : 0;
+}
+function fallingIce(i, cruise) {
+  const c = chunks.get(i);
+  if (!R.iceWarn && !R.path && !R.done && c?.ice && c.ice.k === R.street && !c.ice.f.hit) {
+    const d = i * SEG + c.ice.f.u - R.s;
+    if (d > 0 && d <= 14) {
+      const lead = clamp(d / Math.max(4, cruise), 1.2, 2.65);
+      R.iceWarn = { i, k: R.street, at: R.t + lead, lead };
+    }
+  }
+  const w = R.iceWarn;
+  if (!w) return;
+  const a = chunks.get(w.i);
+  if (!a?.ice || R.done) { R.iceWarn = null; return; }
+  positionIce(a);
+  if (R.t < w.at) return;
+  const { f, root } = a.ice, s = w.i * SEG + f.u, x = root.position.x;
+  R.iceWarn = null; f.hit = 1; root.visible = false;
+  burst(x, .62, -s, 18, ['#eefaff', '#a8e1ff', '#549dd0'], 6, .75);
+  Sound.bump();
+  if (Math.abs(R.s - s) < 1.35 && Math.abs(R.x + R.off - x) < 1.08) {
+    if (!R.inv) hinder(1.7, .58, .35, 8, 'Сосулька!');
+  } else dodged('Увернулся от сосульки!');
+}
+
 // ---------- живые помехи ----------
 function hinder(t, k, stun, dmg, text) { // помеха сбивает темп: пауза, потом вялый ход
   if (dmg > 0) R.hits++;
-  const q = (1 - save.hero.react * .065) * (1 - G.react); R.slowT = t * q; R.slowK = k; R.stun = stun * q * day.daze(); sad(dmg ? 2 : 4); if (stun) R.speed *= .25; R.inv = 1.2; R.shake = .3; R.hp = Math.max(0, R.hp - dmg * (1 - save.up.frame * .12) * (bike().hit || 1)); float(text); if (dmg) float('−' + dmg + '% ' + ride() + 'а', 28); try { if (mode == 'ride') navigator.vibrate?.(60); } catch (e) {}
+  const damage = Math.min(R.hp, dmg * (1 - save.up.frame * .12) * (bike().hit || 1));
+  const q = (1 - save.hero.react * .065) * (1 - G.react); R.slowT = t * q; R.slowK = k; R.stun = stun * q * day.daze(); sad(dmg ? 2 : 4); if (stun) R.speed *= .25; R.inv = 1.2; R.shake = .3; R.hp -= damage; float(text); if (dmg) float('−' + Math.round(damage) + '% ' + ride() + 'а', 28); try { if (mode == 'ride') navigator.vibrate?.(60); } catch (e) {}
   if (R.hp <= 0) { R.fix = 5; float('Ремонт на дороге', -30); }
 }
 function dodged(t = 'Увернулся!') { R.dodge++; float(t); Sound.coin(4); }
@@ -391,7 +504,13 @@ function walk(dt) {
   const th = THEMES[R.o.theme].snow; for (const [i, c] of chunks) if (!c.walk) { c.walk = 1; const r = World.rng(R.o.seed + i * 17); if (c.job) { c.walk = 0; continue; }
     for (let k = 0; k < 3; k++) for (const side of [-1, 1]) if (r.chance(R.still ? .62 : .34) && okWalk(c, k)) { const o = World.walker(r, th); scene.add(o); R.walk.push({ o, i, k, side, s: i * SEG + r.range(2, 20), x: STREETS[k] + side * 2.5, j: r.range(-.18, .18), dir: r.pick([-1, 1]), v: r.range(1.2, 2.5), ax: 0, ph: r() * 6 }); } }
   for (const w of R.walk) {
-    const c = chunks.get(w.i); if (!c) { scene.remove(w.o); w.dead = 1; continue; } const top = w.i * SEG + 22, bot = w.i * SEG + .1; w.ph += w.v * dt * 4.2;
+    const c = chunks.get(w.i); if (!c) { scene.remove(w.o); w.dead = 1; continue; } const top = w.i * SEG + 22, bot = w.i * SEG + .1;
+    const dx = R.x + R.off - w.x - (w.ax ? 0 : w.j), ds = R.s - w.s;
+    if (!R.still && !R.done && Math.abs(dx) < 1.14 && Math.abs(ds) < 1.65 && (w.ax ? dx * w.ax : ds * w.dir) > 0) {
+      w.o.position.set(w.x + (w.ax ? 0 : w.j), .1, -w.s);
+      continue;
+    }
+    w.ph += w.v * dt * 4.2;
     if (w.ax) { // идёт вдоль поперечной улицы к соседнему углу
       w.x += w.ax * w.v * dt; if ((w.x - w.to) * w.ax >= 0) { w.x = w.to; w.ax = 0; w.k = w.nk; w.side = w.ns; w.dir = w.s > w.i * SEG + 11 ? -1 : 1; }
     } else { w.s += w.dir * w.v * dt; const end = w.dir > 0 ? w.s >= top + w.j : w.s <= bot + w.j; if (end) { w.s = (w.dir > 0 ? top : bot) + w.j; const nk = w.k + w.side; if (nk < 0 || nk > 2 || !okWalk(c, nk)) w.dir = -w.dir; else { w.nk = nk; w.ns = -w.side; w.ax = w.side; w.to = STREETS[nk] - w.side * 2.5; } } }
@@ -410,6 +529,37 @@ function idle(dt) {
     m.position.set(a.x, .1, -a.s);
   }
 }
+// Запас рывка и общая стамина различаются. Полный отдых нужен даже после
+// короткого рывка, но зарядить нужно только израсходованную часть.
+function sprintSeconds() {
+  return (3.2 + save.up.motor * .8) * (1 + save.hero.stam * .10) / (1 - G.boost);
+}
+function rechargeSeconds() {
+  return 7 / ((1 + save.hero.stam * .05) * (bike().regen || 1) * (mode === 'ride' ? day.breath() : 1));
+}
+function sprintInfo() {
+  const fmt = t => t.toFixed(1).replace('.', ',');
+  return 'Сейчас рывок длится до ' + fmt(sprintSeconds()) + ' с. Полная зарядка при стамине от 30 занимает ' + fmt(rechargeSeconds()) + ' с.';
+}
+function boostBlocked() {
+  return R.done || R.brake || R.stun > 0 || R.fix > 0 || (mode === 'ride' && day.tired);
+}
+function boostUI() {
+  const b = $('bG'), tired = day.tired;
+  const cooling = !R.boosting && R.energy < 1;
+  const locked = cooling || boostBlocked();
+  if (b.disabled !== locked) b.disabled = locked;
+  b.classList.toggle('on', !locked && R.boost);
+  const energy = R.energy.toFixed(3);
+  if (energy !== seenUI.en) b.style.setProperty('--e', seenUI.en = energy);
+  const label = tired ? 'Нет сил' : R.fix > 0 ? 'Ремонт' : R.stun > 0 ? 'Падение' : cooling ? 'Зарядка' : R.brake ? 'Тормоз' : 'Быстрее';
+  const time = cooling && !tired ? Math.max(1, Math.ceil((1-R.energy)*rechargeSeconds()))+' с' : '';
+  put('boostLabel', label);
+  put('boostTime', time);
+  if ($('boostTime').hidden !== !time) $('boostTime').hidden = !time;
+  const accessible = 'Быстрее' + (locked ? '. ' + label + ' ' + time : '');
+  if (b.getAttribute('aria-label') !== accessible) b.setAttribute('aria-label', accessible);
+}
 function update(dt) {
   if (R.still) { idle(dt); critters(dt, 0, 0, null, 9); return; }
   const o = R.o, U = save.up; R.t += (mode == 'ride' && !R.done) ? dt : 0; R.inv = Math.max(0, R.inv - dt); R.shake = Math.max(0, R.shake - dt * 1.6);
@@ -418,9 +568,18 @@ function update(dt) {
   // скорость
   const Hs = save.hero; let v = 7.4 * (1 + U.gear * .08) * (1 + Hs.legs * .03 + G.speed) * (B.speed || 1) * (R.hp < 25 ? .78 : R.hp < 50 ? .9 : 1) * (mode == 'ride' ? day.pace() : 1), ease = Math.min(.9, U.susp * .11 + (B.rough || 0));
   const cruise = v; if (R.slowT > 0) { R.slowT -= dt; v *= R.slowK; }
-  const canBoost = R.boost && !R.brake && R.energy > 0 && !R.spent && !(mode == 'ride' && day.tired); if (R.energy <= 0) R.spent = true; if (!R.boost || R.energy > .35) R.spent = false;
-  if (canBoost && !R.boosting) Sound.boost(); R.boosting = canBoost;
-  if (canBoost) { v *= 1.48 + U.motor * .05; R.energy = Math.max(0, R.energy - dt / ((3.2 + U.motor * .8) * (1 + Hs.stam * .1)) * (1 - G.boost)); } else R.energy = Math.min(1, R.energy + dt / 7 * (B.regen || 1) * (mode == 'ride' ? day.breath() : 1));
+  const canBoost = R.boost && !boostBlocked() && (R.boosting || R.energy >= 1);
+  if (canBoost) {
+    if (!R.boosting) Sound.boost();
+    v *= 1.48 + U.motor * .05;
+    R.energy -= dt / sprintSeconds();
+    if (R.energy < 1e-8) R.energy = 0;
+  } else {
+    R.energy += dt / rechargeSeconds();
+    if (R.energy > 1 - 1e-8) R.energy = 1;
+  }
+  R.boosting = canBoost && R.energy > 0;
+  if (!R.boosting) R.boost = false;
   if (mode == 'ride' && !R.done) { if (day.ride(dt, R.speed > 1, canBoost, R.carry)) { tip('', '21:00, смена закончилась. Это последний заказ'); Sound.bell(); } if (save.d.sta < 30) tip('sta', 'Стамина кончается: ход медленнее, рывок копится дольше. На базе можно поесть и отдохнуть'); if (save.d.psy < 30) tip('psy', 'На душе тяжело, чаевые меньше. Помогут отдых, полезные дела и вечер после смены'); }
   if (onF) { if (f.kind == 'stairs') v = 3.3 * (1 + ease * 1.2) * (1 + Hs.power * .075 + G.stairs) * (canBoost ? 1.25 : 1); else { const up = u < World.HILL.b, down = u > World.HILL.c, k = up ? .48 : down ? .74 : .85; v *= k + (1 - k) * ease; } }
   if (onW) v = 3.6 * (1 + ease * .5) * (1 + Hs.power * .075 + G.stairs) * (canBoost ? 1.25 : 1);
@@ -430,21 +589,26 @@ function update(dt) {
   const acc = v < R.speed ? (R.done ? 16 : R.brake ? (13 + U.brake * 5) * (o.rain && !G.dry ? .68 : 1) : 14) : 8.5; R.speed += clamp(v - R.speed, -acc * dt, acc * dt);
   if (R.speed < .02 && !v) R.speed = 0;
   // движение
-  const ox = R.x, os = R.s, oh = R.head;
+  const ox = R.x, os = R.s, oh = R.head, oldPX = R.x + R.off;
   if (!R.path && u >= BLOCK && u < BLOCK + 3 && !R.crossed) {
     let to = R.street;
     if (i == o.n - 1) to = o.street; else if (R.q) to = clamp(R.street + R.q, 0, 2);
-    if (to != R.street) { R.path = bezier(STREETS[R.street], STREETS[to], R.s, chunks.get(i)?.rail); R.to = to; R.q = 0; R.pend = to; hintUpdate(); Sound.bell(); if (mode == 'ride') btns(); }
+    if (to != R.street) { R.path = turnPath(STREETS[R.street], STREETS[to], i * SEG, chunks.get(i)?.rail); R.path.d = u - BLOCK; R.to = to; R.q = 0; R.pend = to; hintUpdate(); Sound.bell(); if (mode == 'ride') btns(); }
   }
-  if (R.path) { const p = R.path; p.d += R.speed * dt; let k = 1; while (k < 28 && p.pts[k][2] < p.d) k++; const a = p.pts[k - 1], b = p.pts[k], t = clamp((p.d - a[2]) / (b[2] - a[2]), 0, 1); R.x = a[0] + (b[0] - a[0]) * t; R.s = a[1] + (b[1] - a[1]) * t; R.head = Math.atan2(b[0] - a[0], b[1] - a[1]); if (p.d >= p.L) { R.street = R.to; R.path = null; R.crossed = i; } }
-  else { R.s += R.speed * dt; R.head += (0 - R.head) * Math.min(1, dt * 8); R.x = STREETS[R.street]; R.pend = R.street; }
+  if (R.path) {
+    R.head = followPath(R, R.speed * dt);
+    if (R.path.d >= R.path.L) { R.street = R.to; R.path = null; R.crossed = i; }
+  } else {
+    R.s += R.speed * dt; R.head += (0 - R.head) * Math.min(1, dt * 8);
+    R.x = STREETS[R.street] + RIDE_X; R.pend = R.street;
+  }
   if (R.crossed !== undefined && Math.floor(R.s / SEG) != R.crossed && !R.path) R.crossed = undefined;
   if (R.crossed === 0) R.crossed = undefined;
   // люк
   let off = 0;
-  if (f?.kind == 'hole') { const d = f.u - u; if (d < 14 && d > 3) tip('hole', 'Открытый люк. Притормози, и курьер объедет его'); if (d < 4 && d > -2.6 && (R.speed <= 5.4 || R.swerve)) { R.swerve = true; off = 1.5; } else if (d < .9 && d > -.8 && !R.inv && !f.hit) { f.hit = 1; hurt(20 * (B.hole || 1), 'Люк!', .9, 0, 'flip'); } if (d <= -2.6) { if (R.swerve && !f.hit) dodged('Объехал люк!'); R.swerve = false; } } else R.swerve = false;
+  if (f?.kind == 'hole') { const d = f.u - u; if (d < 14 && d > 3) tip('hole', 'Открытый люк. Притормози, и курьер объедет его'); if (d < 4 && d > -2.6 && (R.speed <= 5.4 || R.swerve)) { R.swerve = true; off = 1.82 - RIDE_X; } else if (d < .9 && d > -.8 && !R.inv && !f.hit) { f.hit = 1; hurt(20 * (B.hole || 1), 'Люк!', .9, 0, 'flip'); } if (d <= -2.6) { if (R.swerve && !f.hit) dodged('Объехал люк!'); R.swerve = false; } } else R.swerve = false;
   if (f?.kind == 'stairs' && u < 5 && u > 0) tip('stairs', `Лестница. Курьер несёт ${ride()} на себе, это медленно`); if (f?.kind == 'hill' && u < 4) tip('hill', 'Горка замедляет. На развилке можно выбрать ровную улицу');
-  if (onW) off = 2.05; if (f?.kind == 'works' && u < 5) tip('works', 'Дорожные работы. Курьер обойдёт их пешком по тротуару');
+  if (onW) off = 2.35 - RIDE_X; if (f?.kind == 'works' && u < 5) tip('works', 'Дорожные работы. Курьер обойдёт их пешком по тротуару');
   if (f?.kind == 'puddle') { const d = f.u - u; if (d < 13 && d > 3) ice ? tip('ice', 'Лёд. На нём тормоза не работают') : tip('puddle', 'Лужа сбивает скорость');
     if (Math.abs(d) < 1.2 && !f.hit) { f.hit = 1; if (!ice) { R.speed *= .5 + .5 * ease; Sound.splash(); burst(R.x, .3, -R.s, 14, ['#9fb4bf', '#7f98a5', '#c4d3da'], 6, .6); } else float('Скользко!'); } if (slip) R.wob = Math.sin(R.t * 11) * .25; }
   if (o.rain && !G.dry && u < 3 && i > 0) tip('rain', 'В дождь тормозной путь длиннее');
@@ -453,11 +617,16 @@ function update(dt) {
   const px = R.x + R.off;
   for (const [ci, c] of chunks) {
     const D = ci * SEG;
-    for (const L of c.lanes) traffic(L, D, dt, px);
+    for (const L of c.lanes) traffic(L, D, dt, px, oldPX, os);
   }
   // кто терпеливо ждёт у перекрёстка, того водители пропускают
-  if (u < 14) R.pat = 0; else if (R.speed < .8 && u < 22.6 && R.stun <= 0 && R.fix <= 0 && !R.done) R.pat = (R.pat || 0) + dt; R.let = R.pat > 2.6 ? [Math.min(R.x, STREETS[R.pend]) - 2, Math.max(R.x, STREETS[R.pend]) + 2] : null; if (R.let) tip('let', 'Водители видят, что ты ждёшь, и пропускают. Проезжай!');
+  if (u < 14) R.pat = 0;
+  else if (R.speed < .8 && u < 22.6 && R.stun <= 0 && R.fix <= 0 && !R.done) R.pat = (R.pat || 0) + dt;
+  const exitX = STREETS[clamp(R.pend + (R.path ? 0 : R.q), 0, 2)] + RIDE_X;
+  R.let = R.pat > 2.6 ? [Math.min(R.x, exitX) - 2, Math.max(R.x, exitX) + 2] : null;
+  if (R.let) tip('let', 'Водители видят, что ты ждёшь, и пропускают. Проезжай!');
   couriers(dt); stops(dt); walk(dt);
+  if (ice) fallingIce(i, cruise);
   critters(dt, i, u, P, cruise);
   if (R.near !== undefined && i > R.near) { if (R.nearH == R.hits && !R.inv) dodged('Проскочил!'); R.near = undefined; }
   // подсказки в первых заказах
@@ -481,16 +650,33 @@ function update(dt) {
 
 // ---------- машины и пешеходы: у каждого своя скорость, дистанция и настроение ----------
 const rnd = (a, b) => a + Math.random() * (b - a);
-function traffic(L, D, dt, px) {
+function traffic(L, D, dt, px, oldPX = px, oldS = R.s) {
   const ls = L.list, n = ls.length, W = L.span * 2; if (L.stop !== undefined && !L.q) L.q = chunks.get(Math.round(D / SEG))?.stops.find(q => q.u == L.u);
   // попутные машины не таранят курьера сзади во время поворота, а притормаживают
   const turn = !L.ped && R.path && Math.sign(STREETS[R.to] - R.path.pts[0][0]) == L.dir && Math.abs(D + L.u - R.s) < 2.6;
   for (let i = 0; i < n; i++) {
     const m = ls[i]; if (m.hold > 0) m.hold -= dt; m.mood -= dt;
-    if (L.ped) { // идут без остановок, меняют только темп и обгоняют друг друга
+    let ranInto = false;
+    if (L.ped) {
+      // Сначала проверяем ход курьера относительно прежней позиции пешехода.
+      // Если место уже занято курьером, пешеход пропускает его и не вызывает штраф.
+      const wx = m.hl + .5, ws = m.hw + 1.05, s = D + L.u + m.du;
+      ranInto = Math.abs(m.x - px) < wx && Math.abs(s - R.s) < ws &&
+        (Math.abs(m.x - oldPX) >= wx || Math.abs(s - oldS) >= ws);
+      const gap = (px - m.x) * m.dir, du = m.du;
       if (m.mood < 0) { m.mood = rnd(1.5, 6); m.k = rnd(.8, 1.3); }
       let v = m.hold > 0 ? 0 : m.v0 * m.k, y = .06; if (m.fall > 0) { m.fall -= dt; const k = 1 - m.fall / 1.5, a = Math.min(1, k * 5) * (1 - clamp((k - .55) / .3, 0, 1)); m.o.rotation.z = a * 1.45; y += Math.sin(Math.min(1, k * 5) * Math.PI) * .35 + a * .12; v = 0; } else m.o.rotation.z = 0; // от удара садится на асфальт и встаёт
       for (const o of ls) if (o != m && o.dir == m.dir && Math.abs(o.du - m.du) < .4) { const g = (o.x - m.x) * m.dir; if (g > 0 && g < 1.2) { v = Math.min(v, o.v + .3); m.du += (m.du > o.du ? 1 : -1) * dt * .5; } }
+      m.du = clamp(m.du, -.58, .58); // обгон в пределах перехода
+      if (!R.done && !R.still) {
+        const ds = Math.abs(D + L.u + m.du - R.s);
+        if (ds < ws + .24 && Math.abs(gap) < wx + .36 && ds < Math.abs(s - R.s)) m.du = du;
+        if (gap > 0 && Math.abs(D + L.u + m.du - R.s) < ws + .24) {
+          const room = Math.max(0, gap - wx - .18);
+          v = Math.min(v, room * 4);
+          m.v = Math.min(m.v, room / Math.max(dt, .001));
+        }
+      }
       m.v += clamp(v - m.v, -9 * dt, 7 * dt); m.ph += m.v * dt * 4.2; m.o.rotation.y = m.dir > 0 ? 0 : Math.PI; m.o.position.y = y + Math.abs(Math.sin(m.ph)) * .06 * Math.min(1, m.v); m.o.position.z = -L.u - m.du;
     } else {
       if (m.mood < 0) { m.mood = rnd(1.5, 5); const q = Math.random(); m.k = q < .22 ? rnd(.45, .7) : q < .4 ? rnd(1.15, 1.3) : rnd(.85, 1.1); }
@@ -519,19 +705,43 @@ function traffic(L, D, dt, px) {
     }
     m.x += m.v * m.dir * dt; if (Math.abs(m.x) > L.span) { m.x -= Math.sign(m.x) * W; if (!L.ped && !L.track) m.v0 = m.v1 * rnd(.8, 1.2); } m.o.position.x = m.x;
     if (mode == 'ride' && !R.inv && m.v > 1.2) { const dx = Math.abs(m.x - px) - m.hl, ds = D + L.u + m.du - R.s; if (dx < 1.9 && Math.abs(ds) < m.hw + 1.9 || R.brake && dx < 2.6 && ds > 0 && ds < 6.5) { R.near = D / SEG; R.nearH = R.hits; } } // чуть не столкнулись или пропустили
-    if (!R.inv && !R.done && Math.abs(m.x - px) < m.hl + .5 && Math.abs(D + L.u + m.du - R.s) < m.hw + 1.05) {
+    if (!R.inv && !R.done && (L.ped ? ranInto : Math.abs(m.x - px) < m.hl + .5 && Math.abs(D + L.u + m.du - R.s) < m.hw + 1.05)) {
       m.hold = 1.5; m.v = 0; if (L.ped) { m.fall = 1.5; const was = tipNow(); R.fine += 10; const cut = was - tipNow(); hurt(m.dmg, cut > 0 && !R.bot ? 'Извините! Чаевые −' + cut + ' ₽' : 'Извините!', .7, 1); } else { hurt(m.dmg, 'Бам!', 1.1, 0, 'side', -m.dir); m.hold = 2.2; Sound.horn(); }
     }
   }
 }
 
 // ---------- остановки: пассажиры подходят к двери со стороны тротуара ----------
+function passengerBlocked(c, w, x, z) {
+  if (R.still || R.done) return false;
+  const dx = R.x + R.off - x, dz = c.i * SEG - R.s - z;
+  return Math.abs(dx) < 1.1 && Math.abs(dz) < 1.62 &&
+    (!w.o.visible || dx * (x - w.o.position.x) + dz * (z - w.o.position.z) > 0);
+}
 function stops(dt) {
   for (const [, c] of chunks) for (const q of c.stops) {
     const m = q.board; if (m && !m.at) q.board = null;
     for (const w of q.wait) { const z0 = w.z; w.t += dt;
-      if (w.on) { const k = clamp(w.t / .9, 0, 1), zd = w.doorZ, x = w.x + (w.door - w.x) * k; w.o.position.set(x, .06 + Math.abs(Math.sin(w.t * 11)) * .06, z0 + (zd - z0) * k); w.o.rotation.y = Math.atan2(-(zd - z0), w.door - w.x + .01); if (k >= 1) { w.on = 0; w.gone = 1; w.t = -rnd(4, 9); w.o.visible = false; } }
-      else if (w.gone) { if (w.t > 0) { const k = Math.min(1, w.t / 2.6), x = w.x + q.from * 6 * (1 - k); w.o.visible = true; w.o.position.set(x, .06 + Math.abs(Math.sin(w.t * 9)) * .06, z0); w.o.rotation.y = q.from > 0 ? Math.PI : 0; if (k >= 1) { w.gone = 0; w.o.rotation.y = w.ry; w.t = 0; } } }
+      if (w.on) {
+        const k = clamp(w.t / .9, 0, 1), zd = w.doorZ;
+        const x = w.x + (w.door - w.x) * k, z = z0 + (zd - z0) * k;
+        if (!m?.at) { // Если пассажир пропустил курьера и не успел к двери, он ждёт следующий рейс.
+          w.on = 0; w.t = 0; w.o.position.set(w.x, .06, z0); w.o.rotation.y = w.ry;
+          continue;
+        }
+        if (passengerBlocked(c, w, x, z)) { w.t -= dt; continue; }
+        w.o.position.set(x, .06 + Math.abs(Math.sin(w.t * 11)) * .06, z);
+        w.o.rotation.y = Math.atan2(-(zd - z0), w.door - w.x + .01);
+        if (k >= 1) { w.on = 0; w.gone = 1; w.t = -rnd(4, 9); w.o.visible = false; }
+      } else if (w.gone) {
+        if (w.t > 0) {
+          const k = Math.min(1, w.t / 2.6), x = w.x + q.from * 6 * (1 - k);
+          if (passengerBlocked(c, w, x, z0)) { w.t -= dt; continue; }
+          w.o.visible = true; w.o.position.set(x, .06 + Math.abs(Math.sin(w.t * 9)) * .06, z0);
+          w.o.rotation.y = q.from > 0 ? Math.PI : 0;
+          if (k >= 1) { w.gone = 0; w.o.rotation.y = w.ry; w.t = 0; }
+        }
+      }
       else if (m && m.at > 1 && w.t > .1) {
         w.on = 1; w.t = -(Math.abs(w.x) % .3);
         w.door = m.x + m.dir * m.o.userData.door;
@@ -567,14 +777,16 @@ function couriers(dt) {
       const prey = L0.find(m => !m.nj && !m.foot && m.k == n.k && !m.path && m.dir > 0 && m.fallT <= 0 && Math.abs(m.s - n.s) < 7 && Math.abs(ds) > 12);
       if (same && !R.done && ds > -26 && ds < 7 && R.fix <= 0 && !R.carry && !(f && (f.kind == 'hill' || f.kind == 'stairs' || f.kind == 'works'))) {
         if (n.st == 'ride' && !R.inv && Math.abs(ds) < 2 && u < 16.5) { n.st = 'aim'; n.t = 0; n.side = n.x > R.x + R.off ? 1 : -1; Sound.ninja(); }
-        if (n.st == 'ride') { v = ds > -2.6 ? clamp(R.speed - ds * (ds > 0 ? 1 : 1.8), 1.5, 15) : Math.max(12.5, R.speed * 1.5); acc = 11; if (!can) tip('ninja', 'Ниндзя из чужой доставки! Когда над ним знак, тормози, ускоряйся или уходи на другую улицу'); }
+        if (n.st == 'ride') { v = ds > -2.6 ? clamp(R.speed - ds * (ds > 0 ? 1 : 1.8), 1.5, 15) : Math.max(12.5, R.speed * 1.5); acc = 11; if (!can) tip('ninja', 'Ниндзя! Как замахнётся, нажми «Быстрее», затем «Тормоз».'); }
       }
       if (n.st == 'aim') {
-        const k = n.t / .95; njR.visible = !still; njR.position.set(n.x, (n.y || 0) + .14, -n.s); njR.scale.setScalar(1.5 - Math.min(1, k) * .5); act = n.x > R.x ? 1 : -1; off = act * 1.2; v = clamp(R.speed - (ds - .1) * 1.6, 0, 11.6); acc = 5.5;
-        if (k >= 1 || !same || Math.abs(ds) > 3.2) { const hitNow = k >= 1 && same && Math.abs(ds) < 1.5 && !R.inv; n.st = 'gone'; n.t = 0; if (hitNow) { hurt(9, 'Ниндзя толкнул!', 1.8, 0, 'shove', -act); Sound.shove(); } else if (!R.done) { dodged('Ушёл от ниндзя!'); if (Math.random() < .6 && Math.abs(ds) < 5) { n.fallT = 1.9; n.o.userData.fall('shove', -act, 1.9); } } }
-      } else if (n.st == 'ride' && prey) { v = Math.max(n.v0, prey.v + 3); off = prey.off + (prey.off > 0 ? -1.15 : 1.15); if (Math.abs(prey.s - n.s) < 1 && Math.abs(n.x - prey.x) < 1.5) { prey.fallT = 2.3; prey.o.userData.fall('shove', Math.sign(prey.x - n.x) || 1, 2.3); n.st = 'gone'; Sound.shove(); burst(prey.x, 1, -prey.s, 7, ['#ffd21f', '#e8504a', '#7ccf4a'], 4, .7); } }
+        if (R.boosting) n.gas = true;
+        if (n.gas && R.brake) n.feint = true;
+        const k = n.t / .95; njR.visible = !still; njR.position.set(n.x, (n.y || 0) + .14, -n.s); njR.scale.setScalar(1.5 - Math.min(1, k) * .5); act = n.x > R.x ? 1 : -1; off = act > 0 ? 1.68 : .34; v = clamp(R.speed - (ds - .1) * 1.6, 0, 11.6); acc = 5.5;
+        if (n.feint || k >= 1 || !same || Math.abs(ds) > 3.2) { const hitNow = !n.feint && k >= 1 && same && Math.abs(ds) < 1.5 && !R.inv; n.st = 'gone'; n.t = 0; if (hitNow) { hurt(9, 'Ниндзя толкнул!', 1.8, 0, 'shove', -act); Sound.shove(); } else if (!R.done) { dodged('Ушёл от ниндзя!'); if (Math.random() < .6 && Math.abs(ds) < 5) { n.fallT = 1.9; n.o.userData.fall('shove', -act, 1.9); } } }
+      } else if (n.st == 'ride' && prey) { v = Math.max(n.v0, prey.v + 3); off = prey.off > 1 ? .35 : 1.65; if (Math.abs(prey.s - n.s) < 1 && Math.abs(n.x - prey.x) < 1.5) { prey.fallT = 2.3; prey.o.userData.fall('shove', Math.sign(prey.x - n.x) || 1, 2.3); n.st = 'gone'; Sound.shove(); burst(prey.x, 1, -prey.s, 7, ['#ffd21f', '#e8504a', '#7ccf4a'], 4, .7); } }
     } else if (n.nj) { v = still ? 11 : ds > 0 ? 14 : 2.5; acc = 7; if (!still && n.t > 3 && (ds < -viewH * .36 || ds > viewH * .75)) npcOff(n); }
-    else if (same && Math.abs(ds) < 5) { if (R.off > .6) off = -1.35; if (n.greet !== null && Math.abs(ds) < 3.5 && (n.greet -= dt) < 0) { n.greet = null; Sound.bell(); } } // свои уступают и здороваются звонком
+    else if (same && Math.abs(ds) < 5) { if (n.dir > 0 && !n.foot) off = R.off > .4 ? .45 : 1.69; if (n.greet !== null && Math.abs(ds) < 3.5 && (n.greet -= dt) < 0) { n.greet = null; Sound.bell(); } } // свои уступают и здороваются звонком
     if (n.st != 'aim') for (const m of L0) if (m != n && !m.nj && m.k == n.k && m.dir == n.dir && !m.path && Math.abs(m.off - off) < .8) { const g = (m.s - n.s) * n.dir; if (g > .5 && g < 3.4) v = Math.min(v, Math.max(0, m.v - (2.6 - g))); }
     if (f?.kind == 'hill') { if (u > World.HILL.a && u < World.HILL.b) v *= .6; } else if (f?.kind == 'stairs' && u > World.STAIR.a - .3 && u < World.STAIR.d) { carry = true; v = Math.min(v, 3.4); off *= .7; } else if (f?.kind == 'works' && u > World.WORKS.a - 1.6 && u < World.WORKS.b + .6) { carry = true; v = Math.min(v, 3.6); off = 2.15 * n.dir; } else if (f?.kind == 'hole' && Math.abs(f.u - u) < 4 && Math.abs(off) < 1.35) off = Math.sign(off || 1) * 1.4;
     // перекрёсток: ждём просвет между машинами, иногда сворачиваем
@@ -586,10 +798,23 @@ function couriers(dt) {
       for (const l of cc.lanes) if (!l.ped) for (const m of l.list) { const d = (n.x - m.x) * l.dir; if (n.claim ? m.x + m.hl > n.claim.lo && m.x - m.hl < n.claim.hi : bold ? Math.abs(d) < m.hl + (n.wait > 4 ? .3 : .9) || !n.nj && d > 0 && d < m.hl + m.v * .6 : d > -m.hl - .8 && d < m.hl + 1 + m.v * 1.3) busy = 1; }
       if (busy) v = Math.min(v, Math.sqrt(14 * Math.max(0, cu - .6))); if (busy && n.v < .3) n.wait += dt; if (tr && !n.claim && n.wait > 9 && fits(ni, n.k)) n.to = n.k;
     }
-    if (!n.path && !n.crossed && (n.dir > 0 ? u >= 22 : u < .25)) { n.crossed = 1; if (n.to != null && n.to != n.k) n.path = { a: n.k, b: n.to, s0: n.s }; }
-    n.v += clamp(v - n.v, -Math.max(acc, 12) * dt, acc * dt); if (n.v < .03 && !v) n.v = 0; n.s += n.v * n.dir * dt * (n.path ? .68 : 1); let head = n.dir > 0 ? 0 : Math.PI;
-    if (n.path) { const p = n.path, q = clamp((n.s - p.s0) * n.dir / 8, 0, 1), e = q * q * (3 - 2 * q), D = STREETS[p.b] - STREETS[p.a]; n.x = STREETS[p.a] + D * e + n.off; head = Math.atan2(-(D * 6 * q * (1 - q) / 8), n.dir) ; if (q >= 1) { n.k = p.b; n.path = null; n.claim = null; } }
-    else { const want = STREETS[n.k] + off, d = want - n.x, w = clamp(d * 4, -2.6, 2.6) * (n.fallT > 0 ? 0 : 1); n.x += w * dt; n.off = n.x - STREETS[n.k]; head += -Math.atan2(w, Math.max(3, n.v)) * n.dir; }
+    if (!n.path && !n.crossed && (n.dir > 0 ? u >= BLOCK : u < .5)) {
+      n.crossed = 1;
+      if (n.to != null && n.to != n.k) {
+        n.path = turnPath(X, STREETS[n.to], ci * SEG, cc?.rail, n.dir, Math.abs(n.off));
+        // Обратный курьер подходит со следующего квартала.
+        n.path.d = (n.s - n.path.pts[0][1]) * n.dir;
+      }
+    }
+    n.v += clamp(v - n.v, -Math.max(acc, 12) * dt, acc * dt);
+    if (n.v < .03 && !v) n.v = 0;
+    let head = n.dir > 0 ? 0 : Math.PI;
+    if (n.path) {
+      if (n.path.d + n.v * dt < 0) { n.path.d += n.v * dt; n.s += n.v * dt * n.dir; }
+      else head = -followPath(n, n.v * dt);
+      if (n.path.d >= n.path.L) { n.k = n.to; n.path = null; n.claim = null; }
+    }
+    else { n.s += n.v * n.dir * dt; const want = STREETS[n.k] + off, d = want - n.x, w = clamp(d * 4, -2.6, 2.6) * (n.fallT > 0 ? 0 : 1); n.x += w * dt; n.off = n.x - STREETS[n.k]; head += -Math.atan2(w, Math.max(3, n.v)) * n.dir; }
     const F = f && (f.kind == 'hill' || f.kind == 'stairs') ? f.kind : 0, y = F ? heightAt(F, u) : 0, y2 = F ? heightAt(F, u + .8 * n.dir) - heightAt(F, u - .8 * n.dir) : 0; n.y = (n.y ?? y) + (y - (n.y ?? y)) * Math.min(1, dt * 16);
     n.o.position.set(n.x, n.y, -n.s); let e = head - n.o.rotation.y; e = Math.atan2(Math.sin(e), Math.cos(e)); n.o.rotation.y = n.fresh === undefined ? head : n.o.rotation.y + e * Math.min(1, dt * 9); n.fresh = 1; n.o.rotation.x = F && !carry ? Math.atan2(y2, 1.6) : 0;
     n.o.userData.pose(dt, n.v, carry, clamp(e * .5, -.3, .3), n.ph, act ? -act * Math.min(1, n.t * 2.2) : 0);
@@ -599,14 +824,14 @@ function couriers(dt) {
 }
 // Автопилот: едет в заставке и используется для проверки баланса.
 function bot(i, u, P) {
-  const cost = f => !f ? 0 : { hole: .9, hill: 1.6, stairs: 3, works: 2.6, puddle: .5 }[f.kind];
+  const cost = f => !f ? 0 : { hole: .9, hill: 1.6, stairs: 3, works: 2.6, puddle: .5, icicle: 1.6 }[f.kind];
   R.brake = false; R.boost = R.bot == 2 && R.energy > .5 && u < 16;
   if (R.path) return; if (R.giveUp == i) R.q = 0; else if (u < BLOCK && i < R.o.n - 1) { const N = plan(i + 1); let best = R.street, bc = cost(N.feats[R.street]) ; for (const d of [-1, 1]) { const k = R.street + d; if (k < 0 || k > 2) continue; const c = cost(N.feats[k]) + .55; if (c < bc - .01) { bc = c; best = k; } } R.q = best - R.street; }
   const f = P.feats[R.street]; if (f?.kind == 'hole' && f.u - u < 5.5 && f.u - u > -1.5) { R.brake = R.speed > 5; }
   const nj = R.npc.find(n => n.st == 'aim'); if (R.foe?.st == 'aim' && R.foe.t > .3) shove(); else if (nj && nj.t > .3) R.brake = true; const K = save.hero, nb = chunks.get(i); if (R.bird && !R.bird.f && R.bird.t > .5) R.brake = true;
   for (const [, c] of chunks) for (const a of c.crit) { if (a.kind == 'dog' && a.st == 1) { if (R.energy > .25 && R.speed > 5) R.boost = true; else if (R.s - a.s < 4) R.brake = true; } const d = a.s - R.s; if (a.k != R.street) continue; if (a.kind == 'cat' && a.st < 2 && d > 1.5 && d < (a.st ? 6 : 9) && R.speed > 3) R.brake = true; if (a.kind == 'ball' && !a.st && d > 1 && d < 5) { const q = (a.t + d / Math.max(R.speed, 4)) % 3, z = q < 1.5 ? q : q - 1.5; if (z > .22 && z < .92) R.brake = R.speed > 2; } }
   const c = chunks.get(i); if (c && u > 13 && u < 21.5) {
-    let clash = false; const from = STREETS[R.street], w = R.q ? bezier(from, STREETS[clamp(R.street + R.q, 0, 2)], BLOCK, c.rail).pts : null, vv = Math.max(R.speed, 6);
+    let clash = false; const from = STREETS[R.street] + RIDE_X, w = R.q ? turnPath(STREETS[R.street], STREETS[clamp(R.street + R.q, 0, 2)], 0, c.rail).pts : null, vv = Math.max(R.speed, 6);
     for (const L of c.lanes) for (const m of L.list) for (let k = 0; k <= 16 && !clash; k++) { if (R.q && !L.ped && L.dir == R.q && (from - m.x) * L.dir > m.hl + 1) continue; let x = from, s, t; if (w) { const p = w[Math.min(28, Math.round(k * 1.75))]; x = p[0]; s = p[1]; t = (22 - u + p[2]) / vv; } else { s = 22 + k * .5; t = (s - u) / vv; } if (Math.abs(s - L.u - m.du) < m.hw + 1.15 && Math.abs(m.x + m.v * m.dir * t - x) < m.hl + .8) clash = true; }
     if (clash && 21.4 - u < R.speed ** 2 / (2 * (13 + save.up.brake * 5) * (R.o.rain && !G.dry ? .68 : 1)) + 1.2) { R.brake = true; }  if (R.speed < 1) { R.wait = (R.wait || 0) + .02; if (R.wait > 2.5) R.giveUp = i; } else R.wait = 0; if (clash) R.boost = false;
   }
@@ -709,7 +934,7 @@ function playStory(id, then) {
   });
 }
 function drawHist() {
-  $('hl').innerHTML = Comic.CH.map((c, i) => { const ok = save.story.includes(c.id) || c.open(save); return `<button data-ch="${c.id}" ${ok ? '' : 'disabled'}><b>${i + 1}</b><span>${c.name}<small>${ok ? (save.story.includes(c.id) ? 'Посмотреть ещё раз' : 'Новая глава') : c.when}</small></span></button>`; }).join('');
+  $('hl').innerHTML = '<button data-school><b>?</b><span>Школа курьера<small>Обучение в комиксе</small></span></button>' + Comic.CH.map((c, i) => { const ok = save.story.includes(c.id) || c.open(save); return `<button data-ch="${c.id}" ${ok ? '' : 'disabled'}><b>${i + 1}</b><span>${c.name}<small>${ok ? (save.story.includes(c.id) ? 'Посмотреть ещё раз' : 'Новая глава') : c.when}</small></span></button>`; }).join('');
 }
 let tab = 'hero';
 const bikeSvg = b => b.k == 'old' ? `<svg viewBox="0 0 120 62" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="#24262c" stroke-width="4"><circle cx="28" cy="52" r="6"/><circle cx="94" cy="52" r="6"/></g><path d="M28 48l7-6M42 49h40l8-4" stroke="#7a5636" stroke-width="6"/><path d="M28 46l7-36M34 44l10 5" stroke="${b.c}" stroke-width="5"/><path d="M26 9h19" stroke="#24262c" stroke-width="5"/></svg>` : `<svg viewBox="0 0 120 62" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="#24262c" stroke-width="${b.k == 'mtb' ? 6 : b.k == 'road' ? 2.6 : 4}"><circle cx="25" cy="42" r="16"/><circle cx="94" cy="42" r="16"/></g>${b.k == 'cargo' ? '<path d="M78 14h34l-4 17H82z" fill="#7a5533"/>' : ''}<path d="M25 42l17-24h36L55 42zM42 18l13 24M78 18l16 24" stroke="${b.c == '#e6e6e2' ? '#8f959c' : b.c}" stroke-width="5"/>${b.k == 'e' ? '<path d="M52 25h16" stroke="#24262c" stroke-width="8"/>' : ''}<path d="M35 11h14M76 18l-3-10h${b.k == 'road' ? '12v7' : '11'}" stroke="#24262c" stroke-width="4"/></svg>`;
@@ -736,7 +961,7 @@ function stageUI() { // чем герой живёт сейчас и что от
 function drawShop() {
   document.querySelector('[data-tab=wear]').classList.toggle('dot1', shabby());
   document.querySelectorAll('[data-tab]').forEach(e => e.setAttribute('aria-pressed', e.dataset.tab == tab)); const U = $('ul'); U.className = tab == 'wear' ? 'wear' : 'grid';
-  if (tab == 'hero') U.innerHTML = stageUI() + '<p class="lead">Способности растут от поездок и ловкости. Купить их нельзя.</p>' + HERO.map(u => { const l = save.hero[u.k], v = GROW[u.by][0](), nx = u.need[l], left = nx - v; return card(`<strong>${ic(u.i)}${u.n}</strong>${pips(l, u.need.length)}`, u.d, nx ? `<div class="grow">${bar(v / nx)}<span>Ещё ${left} ${plural(left, GROW[u.by][1])}</span></div>` : '<div class="grow"><span>Максимум</span></div>'); }).join('');
+  if (tab == 'hero') U.innerHTML = stageUI() + '<p class="lead">Способности растут от поездок и ловкости. Купить их нельзя.</p>' + HERO.map(u => { const l = save.hero[u.k], v = GROW[u.by][0](), nx = u.need[l], left = nx - v; return card(`<strong>${ic(u.i)}${u.n}</strong>${pips(l, u.need.length)}`, u.k === 'stam' ? u.d + ' ' + sprintInfo() : u.d, nx ? `<div class="grow">${bar(v / nx)}<span>Ещё ${left} ${plural(left, GROW[u.by][1])}</span></div>` : '<div class="grow"><span>Максимум</span></div>'); }).join('');
   else if (tab == 'up') U.innerHTML = UPS.map(u => { const l = save.up[u.k], c = upCost(u), mx = l >= MAXUP; return card(`<strong>${ic(u.i)}${u.n}</strong>${pips(l)}`, u.d, `<button class="buy" data-u="${u.k}" ${mx || save.money < c ? 'disabled' : ''}>${mx ? 'Максимум' : rub(c)}</button>`); }).join('');
   else if (tab == 'bike') U.innerHTML = BIKES.map(b => { const own = save.own.includes(b.k), cur = save.bike == b.k; return card(`${bikeSvg(b)}<strong>${b.n}</strong>`, b.d, `<button class="buy" data-b="${b.k}" ${cur || !own && save.money < b.cost ? 'disabled' : ''}>${cur ? 'Выбран' : own ? 'Выбрать' : rub(b.cost)}</button>`); }).join('');
   else U.innerHTML = `<div class="me">${figure(look())}</div><div><p class="lead">Вещи изнашиваются от поездок, дождя и падений. После 70% износа бонус вдвое слабее, рваные вещи портят чаевые и настроение.</p>` + WEAR.map(w => `<h3>${w.n}</h3><div class="grid">` + w.list.map(x => { const own = !x.cost || save.wardrobe.includes(x.k), cur = worn(w.k) == x, q = cond(x), old = own && q < 70, p = renew(x); return card(`<svg viewBox="0 0 90 64" aria-hidden="true">${CLOTH[w.k](own ? aged(x) : x.c, x.short)}${own && q <= 30 ? PATCH[w.k] : ''}</svg><strong>${x.n}</strong>`, x.d, (own ? `<div class="grow${q <= 30 ? ' bad' : ''}">${bar(q / 100)}<span>${q <= 0 ? 'Изношено полностью' : `Износ ${100 - Math.ceil(q)}%`}</span></div>` : '') + (old ? `<button class="buy" data-re="${w.k} ${x.k}" ${save.money < p ? 'disabled' : ''}>Обновить: ${rub(p)}</button>` : '') + (old && cur ? '' : `<button class="buy${old ? ' alt' : ''}" data-w="${w.k} ${x.k}" ${cur || !own && save.money < x.cost ? 'disabled' : ''}>${cur ? 'Надето' : own ? 'Надеть' : rub(x.cost)}</button>`)); }).join('') + '</div>').join('') + '</div>';
@@ -754,7 +979,7 @@ function start(o, bot, trip) {
   mode = 'ride'; paused = false; newRun(o, bot, trip); go('');
   $('addr').textContent = addr(o);
   [...$('lanes').children].forEach((e, k) => e.classList.toggle('go', k == o.street));
-  $('fx').textContent = ''; $('tip').classList.remove('on'); btns();
+  $('fx').textContent = ''; $('iceDanger').hidden = !R.iceWarn; $('tip').classList.remove('on'); btns(); boostUI();
   if (trip) {
     hero.position.set(R.x + R.off, R.y || 0, -R.s);
     camera(0, true); hud(0); setPause(true);
@@ -765,11 +990,12 @@ function start(o, bot, trip) {
   if (R.fix > 0) tip('', 'Транспорт сломан. Сначала ремонт на месте');
 }
 const addr = o => `${NAMES[o.theme.split('-')[0]][o.street]}, ${o.house}`;
-function setPause(p) { if (mode == 'base' && !$('base').hidden) { $('quit').textContent = 'В меню'; $('pau').hidden = !p; return; } if (mode != 'ride' || R.done) return; $('quit').textContent = 'Бросить заказ'; paused = p; R.brake = R.boost = false; document.querySelectorAll('.pad button').forEach(b => (b == $('bB') || b == $('bG')) && b.classList.remove('on')); $('pau').hidden = !p; if (p && R.t !== save.trip?.t) checkpoint(); }
+function setPause(p) { if (mode == 'base' && !$('base').hidden) { $('quit').textContent = 'В меню'; $('pau').hidden = !p; return; } if (mode != 'ride' || R.done) return; $('quit').textContent = 'Бросить заказ'; paused = p; R.brake = R.boost = R.boosting = false; boostUI(); document.querySelectorAll('.pad button').forEach(b => (b == $('bB') || b == $('bG')) && b.classList.remove('on')); $('pau').hidden = !p; if (p && R.t !== save.trip?.t) checkpoint(); }
 function soundUI() { Sound.set(save.sound); for (const b of ['snd', 'snd2']) $(b).textContent = save.sound ? 'Звук: да' : 'Звук: нет'; }
 
 const day = Day({ $, rub, mmss, clamp, pick, esc, offer, scn, addr, store, keep, fit, might, look, gear: () => G, rideName: ride, dress, go, get save() { return save; }, get mode() { return mode; }, set mode(v) { mode = v; }, tasks: taskList, scene: playStory, ready: () => Comic.canSea(save) && !save.goal.day, nick, put: (...a) => put(...a), fill: (...a) => fill(...a), take(o) { chosen = o; if (save.seen.how) start(o); else $('how').hidden = false; } });
 const goal = Goal({ cheer: v => day.mind(v), nick, $, rub, clamp, store, get save() { return save; }, fill: (...a) => fill(...a), sea() { const m = mode, f = from; playStory('sea', () => { if (m == 'base') day.enter(); else if (m == 'over') mode = 'over'; else go('title'); go('goal'); from = f; }); } });
+const openSchool = roadSchool($);
 Comic.init($('page'), () => ({ fat: Math.max(0, .9 - fit()), str: might() }), nick);
 // ---------- вход ----------
 let fresher = !Account.names().length; // на новом устройстве сразу предлагаем создать аккаунт
@@ -786,8 +1012,48 @@ $('lform').addEventListener('submit', async e => {
 });
 $('lsw').addEventListener('click', () => { fresher = !fresher; loginUI(); });
 
+// Полноэкранный режим запрашивается только из жеста пользователя.
+const fullscreen = () => document.fullscreenElement || document.webkitFullscreenElement;
+function syncScreenButtons() {
+  const full = !!fullscreen();
+  for (const id of ['fullTitle','fullPause']) {
+    const b = $(id);
+    b.setAttribute('aria-pressed', String(full));
+    b.querySelector('span').textContent = full ? 'Свернуть' : 'На весь экран';
+    b.querySelector('path').setAttribute('d', full ? 'M9 3v6H3m12-6v6h6M3 15h6v6m6 0v-6h6' : 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6');
+  }
+}
+function screenHelp() {
+  const d = $('screenHelp'), apple = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  d.querySelector('p').textContent = fullscreen() ? 'Чтобы выйти из полноэкранного режима, используй кнопку возврата в браузере или Esc.'
+    : apple ? 'В этой вкладке браузер не разрешил полный экран. В Safari нажми «Поделиться», выбери «На экран Домой» и включи «Открыть как веб-приложение», если есть такой пункт. Запусти игру с добавленного значка.'
+    : 'Браузер не разрешил полный экран. Открой игру в отдельной вкладке браузера и попробуй снова.';
+  if (!d.open) d.showModal();
+}
+async function toggleScreen() {
+  const root = document.documentElement;
+  try {
+    if (fullscreen()) {
+      await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    } else {
+      const enter = root.requestFullscreen || root.webkitRequestFullscreen;
+      if (!enter || (document.fullscreenEnabled ?? document.webkitFullscreenEnabled) === false) return screenHelp();
+      await enter.call(root);
+    }
+  } catch { screenHelp(); }
+}
+for (const name of ['fullscreenchange','webkitfullscreenchange']) document.addEventListener(name, () => {
+  syncScreenButtons();
+  requestAnimationFrame(resize);
+});
+for (const name of ['fullscreenerror','webkitfullscreenerror']) document.addEventListener(name, screenHelp);
+syncScreenButtons();
 document.addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return; Sound.init(); if (b.id == 'begin') { if (!b.disabled) { b.disabled = true; unload(); playStory('intro', () => go('title')); } return; }
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.hasAttribute('data-school')) return openSchool();
+  if (b.closest('#school')) return;
+  if (b.classList.contains('fullscreen')) return toggleScreen();
+  Sound.init(); if (b.id == 'begin') { if (!b.disabled) { b.disabled = true; unload(); playStory('intro', () => go('title')); } return; }
   if (goal.click(b)) return; if (mode == 'base' && day.click(b)) return;
   if (b.id == 'film-next') return Comic.next(); if (b.id == 'film-skip') return Comic.stop();
   if (b.dataset.ch) playStory(b.dataset.ch, () => go('hist'));
@@ -812,7 +1078,20 @@ document.addEventListener('click', e => {
 });
 const press = (id, on, off) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); Sound.init(); try { b.setPointerCapture(e.pointerId); } catch (x) {} on(b); }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, () => off?.(b)); };
 press('bL', () => turn(-1)); press('bR', () => turn(1)); press('bN', shove);
-const hold = (k, v) => { if (!R || mode != 'ride' || R.done || paused && v) return; if (k == 'brake' && v && !R.brake && R.speed > 4) Sound.brake(); R[k] = v; $(k == 'brake' ? 'bB' : 'bG').classList.toggle('on', v); };
+const hold = (k, v) => {
+  if (!R || mode !== 'ride' || R.done || paused && v) return;
+  if (k === 'boost' && v && (R.energy < 1 || boostBlocked())) return;
+  // Даже короткую последовательность касаний между двумя кадрами запоминаем до конца замаха.
+  if (v) for (const n of R.npc) if (n.nj && n.st === 'aim') {
+    if (k === 'boost') n.gas = true;
+    if (k === 'brake' && n.gas) n.feint = true;
+  }
+  if (k === 'brake' && v && !R.brake && R.speed > 4) Sound.brake();
+  if ((k === 'boost' && !v) || (k === 'brake' && v)) R.boost = R.boosting = false;
+  R[k] = v;
+  $('bB').classList.toggle('on', R.brake);
+  boostUI();
+};
 press('bB', () => hold('brake', true), () => hold('brake', false)); press('bG', () => hold('boost', true), () => hold('boost', false));
 let sw = null;
 cv.addEventListener('pointerdown', e => { sw = [e.clientX, e.clientY]; Sound.init(); });
@@ -820,7 +1099,7 @@ cv.addEventListener('pointermove', e => { if (!sw) return; const dx = e.clientX 
 addEventListener('pointerup', () => sw = null);
 const KEYS = { ArrowLeft: 'L', KeyA: 'L', ArrowRight: 'R', KeyD: 'R', ArrowUp: 'boost', KeyW: 'boost', ArrowDown: 'brake', KeyS: 'brake', Space: 'brake' };
 addEventListener('keydown', e => {
-  if ($('syncDialog').open) return;
+  if ($('syncDialog').open || $('screenHelp').open || $('school').open) return;
   if (mode == 'story') { if (e.code == 'Escape') Comic.stop(); else if (e.code == 'Space' || e.code == 'Enter' || e.code == 'ArrowRight') { e.preventDefault(); if (!e.repeat) Comic.next(); } return; }
   if (mode == 'base' && e.code == 'Escape') { for (const id of ['pick', 'phone', 'shop', 'pau']) if (!$(id).hidden) { id == 'shop' ? go('base') : $(id).hidden = true; return; } if (!$('base').hidden) setPause(true); return; }
   if (mode != 'ride') return; if (e.code == 'Escape' || e.code == 'KeyP') { setPause(!paused); return; } const k = KEYS[e.code]; if (!k || paused) return; e.preventDefault(); Sound.init();
@@ -838,8 +1117,9 @@ const warns = [0, 1, 2].map(() => { const e = document.createElement('div'); e.c
 function hud(dt) {
   const o = R.o, left = o.limit - R.t, late = left < 0; put('tm', (late ? '−' : '') + mmss(left)); put('tl', late ? 'опоздание' : 'до чаевых');
   const cl = 'chip' + (late ? ' late' : left < 10 ? ' low' : ''); if ($('clock').className != cl) $('clock').className = cl; const end = o.n * SEG + 8; fill('prog', clamp(R.s / end, 0, 1)); put('left', Math.round(Math.max(0, end - R.s) * 1.5) + ' м');
-  [...$('lanes').children].forEach((e, k) => e.classList.toggle('me', k == R.pend)); if (!R.done) put('bag', rub(tipNow())); fill('hp', R.hp / 100); $('cond').classList.toggle('bad', R.hp < 40); const en = R.energy.toFixed(2); if (seenUI.en != en) $('bG').style.setProperty('--e', seenUI.en = en); if (left > 0 && left < o.limit * .33) tip('speed', 'Чаевые тают. Чем быстрее доставишь, тем их больше');
+  [...$('lanes').children].forEach((e, k) => e.classList.toggle('me', k == R.pend)); if (!R.done) put('bag', rub(tipNow())); fill('hp', R.hp / 100); $('cond').classList.toggle('bad', R.hp < 40); boostUI(); if (left > 0 && left < o.limit * .33) tip('speed', 'Чаевые тают. Чем быстрее доставишь, тем их больше');
   day.bars('h'); put('ht', day.hm()); const foe = !!R.foe; if (seenUI.foe !== foe) $('bN').hidden = !(seenUI.foe = foe);
+  $('iceDanger').hidden = !R.iceWarn;
   if (tipT > 0 && (tipT -= dt) <= 0) $('tip').classList.remove('on');
   // предупреждения о машинах за краем экрана
   let w = 0; const i = Math.floor(R.s / SEG), c = chunks.get(i), u = R.s - i * SEG;

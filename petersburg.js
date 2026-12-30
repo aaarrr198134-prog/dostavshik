@@ -488,6 +488,18 @@ const Petersburg = ({ T, S, K, flat, custom, rng, tree, park, parked, sign, STRE
     }
   }
 
+  // На какой стороне улицы есть карниз у точки падения льда.
+  const garden = (i, s) => i % 5 === (s < 0 ? 1 : 4);
+  const plaza = (i, s) => s === 1 && i % 5 === 2;
+  const outerHouse = i => i % 4 === 0 || i % 4 === 3;
+  function eaves(i, k, plan, seed) {
+    if (canal(i, plan, seed)) return 0;
+    for (const side of [1, -1]) {
+      const row = k * 2 - 2 + side;
+      if (Math.abs(row) === 3 ? outerHouse(i) : !plaza(i, row) && !garden(i, row)) return side;
+    }
+    return 0;
+  }
   function block(c, i, plan, half, seed) {
     const { b, th } = c, first = plan.start || i === 3;
     const key = seed * 1031 + i * 271;
@@ -500,8 +512,8 @@ const Petersburg = ({ T, S, K, flat, custom, rng, tree, park, parked, sign, STRE
       const x = s * 5, w = 10 - GAP - .22;
       const petro = th.district === 'sunset', tower = petro || r.chance(.18);
       if (wet) waterfront(c, x, w, i, plan.start, false);
-      else if (s === 1 && i % 5 === 2) square(c, x, w, true, i);
-      else if (i % 5 === (s < 0 ? 1 : 4)) park(c, x, -BLOCK / 2, w, BLOCK - 1);
+      else if (plaza(i, s)) square(c, x, w, true, i);
+      else if (garden(i, s)) park(c, x, -BLOCK / 2, w, BLOCK - 1);
       else {
         const n = r.pick([2, 3]), stride = 19.8 / n;
         for (let j = 0; j < n; j++) {
@@ -543,5 +555,5 @@ const Petersburg = ({ T, S, K, flat, custom, rng, tree, park, parked, sign, STRE
       }
     }
   }
-  return { canal, ground, block, lamp };
+  return { canal, eaves, ground, block, lamp };
 };

@@ -43,10 +43,83 @@ const LeningradTransport = ({ T, S, K, flat, custom, LANES, STREETS, ROAD, cache
   const estate = {glass:cabin(-1.86,1.04,-1.69,.55,.83,1.46,.816,.09), back:-1.86, front:1.04, aft:-1.69, bow:.55, top:1.46, w:.816};
   const carPaint = [
     ['vaz2106','#b83726'], ['vaz2106','#84bac4'], ['vaz2106','#f3d9a1'], ['vaz2106','#ba681f'],
-    ['vaz2104','#38668d'], ['vaz2104','#73885a'], ['gaz24','#252b35'], ['gaz24','#96a39d']
+    ['vaz2104','#38668d'], ['vaz2104','#73885a'], ['gaz24','#252b35'], ['gaz24','#96a39d'],
+    ['uaz469','#596444'], ['vaz2121','#ed732a']
   ];
   const taxiPaint = [['gaz24-taxi','#f6bc36']];
+  // Две короткие полноприводные машины. У «Нивы» наклонный задний люк,
+  // у УАЗа — съёмный брезентовый верх с боковыми окошками и запаска сзади.
+  const jeepGlass = cabin(-1.6,.89,-1.59,.66,1.04,1.71,.834,.053);
+  const nivaGlass = cabin(-1.77,.94,-1.39,.51,.94,1.52,.83,.10);
+  function offRoad(b, army, paint, parked) {
+    b.kind = K.car;
+    const w = .854, rear = army ? 1.63 : 1.8, front = army ? 1.87 : 1.8;
+    const top = army ? 1.71 : 1.52, belt = army ? 1.04 : .94;
+    const canvas = '#96875e', trim = army ? black : chrome, axle = army ? 1.23 : 1.14;
+    wheels(b, [-axle,axle], .916, army ? .79 : .71, army ? '#686b48' : chrome);
+    b.rbox(paint,(front-rear)/2,.35,0,front+rear,belt-.35,w*2,.085,.043);
+    b.add(army ? jeepGlass : nivaGlass, glass,0,0,0,1,1,1,0,0,0,K.glass);
+    b.rbox(army ? canvas : paint, -.45,top-.032,0,army ? 2.4 : 2.03,army ? .212 : .132,
+      army ? 1.69 : 1.55,.09,.04);
+    // Капот, ободки фар, облицовка радиатора.
+    b.rbox(paint,1.36,belt-.026,0,.98,army ? .123 : .065,army ? 1.05 : 1.52,.078,.024);
+    end(b,1,black,front+.005,.729,0,1.604,.385);
+    if (army) {
+      for (let j=-4;j<=4;j++) end(b,1,paint,front+.015,.73,j*.105,.052,.373);
+      b.add(cylinder,tyre,-1.62,1.04,0,.817,.318,.817,0,0,pi/2);
+      end(b,-1,paint,1.948,1.04,0,.474,.474,K.car,circle);
+      end(b,-1,black,1.956,1.04,0,.186,.186,K.car,circle);
+      for (const x of [-1.25,-.53,.39]) b.box('#817554',x,1.906,0,.052,.026,1.537);
+    } else {
+      for (let j=-2;j<=2;j++) end(b,1,'#515961',front+.016,.711+j*.057,0,.91,.018);
+      end(b,1,chrome,front+.018,.72,0,.087,.113);
+      for (const z of [-.54,-.27,0,.27,.54]) b.box('#cd531e',-.43,1.618,z,1.64,.018,.021);
+      for (let j=0;j<5;j++) b.box(black,1.04+.04*j,1.007,0,.019,.009,.87);
+      end(b,-1,black,1.809,.857,0,.46,.05);
+    }
+    for (const s of sides) {
+      // Стойки и двери, подножка и отдельные крылья над колёсами.
+      const z = s*.839;
+      // Наклон в двух плоскостях сохраняет контакт со стеклом до самой крыши.
+      const dz = army ? .053 : .1, h = top - belt;
+      for (const [a,t,width] of [[army ? .89 : .94,army ? .66 : .51,.083],
+        [army ? -1.60 : -1.77,army ? -1.59 : -1.39,.145]]) {
+        b.add(S.box, a < 0 && army ? canvas : paint, a,belt,z,width,Math.hypot(t-a,h,dz),.075,
+          -s*Math.atan2(dz,h),0,-Math.atan2(t-a,Math.hypot(h,dz)));
+      }
+      b.add(S.box,army ? canvas : black,army ? -.042 : -.247,belt,z,.097,Math.hypot(h,dz),.052,-s*Math.atan2(dz,h));
+      if (army) {
+        b.box(canvas,-.82,1.03,z,.145,.70,.051);
+        b.box(canvas,-1.085,1.04,z,1.08,.208,.056);
+        b.box(canvas,-1.184,1.62,z,.83,.104,.056);
+        b.box(canvas,-1.596,1.04,s*.666,.05,.69,.309);
+        b.box(canvas,-1.619,1.048,0,.041,.19,1.531);
+      }
+      b.box(trim,0,.32,s*.86,1.44,.076,.143);
+      b.box(paint,1.32,army ? .894 : .887,s*.695,1.05,.084,.418);
+      for (const x of [-axle,axle]) {
+        b.box(paint,x,army ? .8 : .735,s*.865,.901,.091,.13);
+        for (const d of sides) rod(b,army ? paint : black,x+d*.422,army ? .84 : .785,x+d*.534,.395,s*.889,.068,.083);
+      }
+      b.box(black,.72,belt+.066,s*.892,.138,.117,.094);
+      if (!parked) {
+        for (const x of army ? [-.677,.104] : [-.135]) side(b,s,chrome,x,belt-.115,.868,.164,.045);
+        side(b,s,black,army ? -.058 : -.253,.691,.863,.018,.534);
+        if (!army) for (let j=0;j<3;j++) side(b,s,black,-1.489+j*.054,1.04,.859,.023,.123);
+      }
+      b.box(trim,s*((s>0 ? front : rear)+.042),.368,0,.145,.144,1.838);
+      if (!army) for (const d of sides) b.box(black,s*1.847,.36,d*.818,.156,.163,.239);
+      end(b,s,white,(s>0 ? front : rear)+.119,.446,0,.428,.109);
+      round(b,1,front+.02,.729,s*.622,.23,head);
+      end(b,1,amber,front+.023,.942,s*.687,.144,.085,K.lamp);
+      if (!army) end(b,1,white,front+.025,.942,s*.546,.137,.085,K.lamp);
+      end(b,-1,tail,rear+.014,.699,s*.643,army ? .17 : .325,.182,K.lamp);
+      end(b,-1,amber,rear+.016,.8,s*.694,.15,.074,K.lamp);
+    }
+    b.kind = null;
+  }
   function car(b, id, paint, parked=false) {
+    if (id === 'uaz469' || id === 'vaz2121') return offRoad(b,id === 'uaz469',paint,parked);
     const taxi = id === 'gaz24-taxi', gaz = id === 'gaz24' || taxi, wagon = id === 'vaz2104';
     const a = gaz ? volga : wagon ? estate : lada;
     const w = gaz ? .91 : .875;

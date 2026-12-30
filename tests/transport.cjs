@@ -10,6 +10,8 @@ require('./harness.cjs')(async make => {
     for (let seed=1;seed<=20;seed++) {
       const c = World.chunk(1,{feats:[null,null,null]},'old',15,3,seed,false);
       for (const l of c.lanes.filter(l=>!l.ped)) {
+        const dir = l.u < 26 ? 1 : -1;
+        check(l.dir === dir && l.list.every(m => m.dir === dir && m.o.rotation.y === (dir > 0 ? 0 : Math.PI)), 'wrong lane or model orientation '+seed);
         if (l.stop!==undefined) check(l.list.some(m=>m.type===(l.track?'tram':'bus')),'no service '+seed);
         for (const m of l.list) {
           const {model,doorSide,electric} = m.o.userData, geo = m.o.geometry;
@@ -40,8 +42,8 @@ require('./harness.cjs')(async make => {
     finish.grp.userData.own.forEach(o=>o.dispose());
     return [...seen].sort();
   });
-  assert.deepEqual(models,['lm68m','ziu9','liaz677','ikarus260','gaz24','gaz24-taxi','vaz2106','vaz2104','raf2203','gaz53','izh'].sort());
-  console.log('PASS eleven vehicle variants, collision bounds, wire alignment and reuse');
+  assert.deepEqual(models,['lm68m','ziu9','liaz677','ikarus260','gaz24','gaz24-taxi','vaz2106','vaz2104','raf2203','gaz53','izh','uaz469','vaz2121'].sort());
+  console.log('PASS right-hand lanes and thirteen vehicle variants, collision bounds, wire alignment and reuse');
   await p.evaluate(() => {
     const {tramNear,tramFar} = World.LANES;
     for (const half of [12,36]) for (const level of [0,6]) for (let seed=228;seed<=256;seed+=4) {
@@ -112,6 +114,55 @@ require('./harness.cjs')(async make => {
     Math.random=World.rng(777);
   });
   console.log('PASS left and right turns across dedicated tracks');
+  await p.evaluate(() => {
+    const g=__game;
+    // Обычные перекрёстки. Абсцисса растёт вправо, пройденное расстояние — вверх.
+    for (const [from,to] of [[0,1],[1,2],[2,1],[1,0],[0,2],[2,0]]) {
+      const auto=Math.abs(to-from)===2, dir=Math.sign(to-from);
+      g.start({...g.offer(1),theme:'old',rain:false,n:auto?1:12,seed:237,street:to,house:4});
+      const r=g.R,c=g.chunks.get(0);
+      check(!c.rail,'expected ordinary intersection');
+      c.lanes=[];
+      r.npcT=r.njT=100;r.street=r.pend=from;r.speed=6;r.s=21;
+      g.tick(.01);
+      if (!auto) g.turn(dir);
+      let samples=0;
+      for(let j=0;j<320 && r.s<30.6;j++) {
+        const last=r.s;
+        g.tick(.025);
+        check(r.s>=last-.0001,'backward turn');
+        if(!r.path) {
+          const offset=r.x-World.STREETS[r.street];
+          check(offset>.45 && offset<1.6,'wrong side of street '+r.street);
+        } else if (Math.abs(r.head)>Math.PI/4) {
+          check((26-r.s)*dir>.5 && r.head*dir>0,'wrong side on turn '+from+'→'+to+' at '+r.s);
+          if(Math.abs(Math.cos(r.head))<.001) {
+            samples++;
+            check(Math.abs(r.s-(dir>0?World.LANES.carNear:World.LANES.carFar))<.01,'lane centre');
+          }
+        }
+      }
+      check(samples>20 && r.street===to && !r.path && !r.hits,'unfinished turn '+from+'→'+to);
+    }
+    for (const dir of [-1,1]) for(const turn of [-1,1]) {
+      g.start({...g.offer(1),theme:'old',rain:false,n:12,seed:237,street:1,house:4});
+      const r=g.R;
+      r.npcT=r.njT=100;r.s=20;r.brake=true;
+      for(const c of g.chunks.values()){ c.lanes=[]; c.crit=[]; c.plan.feats.fill(null); }
+      const n=g.spawnNpc(0,15,dir,1);
+      n.s=dir>0?21:30.3;n.to=1+turn;n.wait=0;n.v=n.v0=6;
+      let across=false;
+      for(let j=0;j<200 && n.k===1;j++){
+        g.tick(.025);
+        if(n.path && Math.abs(n.x-World.STREETS[1]-n.off)>2 && Math.abs(n.x-World.STREETS[1+turn]-n.off)>2) {
+          check((26-n.s)*turn>.95,'wrong lane for other rider');
+          across=true;
+        }
+      }
+      check(across && n.k===1+turn && (n.x-World.STREETS[n.k])*dir>0,'wrong exit for other rider');
+    }
+  });
+  console.log('PASS four ordinary and two final courier turns, four oncoming and same-direction NPC turns');
   // Обычные заказы с остановкой в первом квартале после старта. Ждём проезда без перемотки позиции машин.
   for(const [seed,id,near] of [[1,'ziu9',true],[2,'liaz677',true],[3,'lm68m',false],[4,'ikarus260',false]]) {
     await p.evaluate(({seed,id,near}) => {

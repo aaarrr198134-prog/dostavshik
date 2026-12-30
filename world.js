@@ -427,9 +427,9 @@ const World = (() => {
       b.box(th.road, X, 0, -BLOCK / 2, ROAD, .08, BLOCK); b.box(th.road, X, 0, -26, ROAD, .07, 8);
       for (const s of [-1, 1]) { b.box(th.curb, X + s * (ROAD / 2 + .06), 0, -BLOCK / 2, .14, .13, BLOCK); for (let u = .8; u < BLOCK; u += 1.5) { b.k = .88; b.box(th.walk, X + s * 2.47, .05, -u, .62, .02, .06); b.k = 1; } }
       const f = plan.feats[k];
-      if (!f || f.kind == 'puddle') for (let u = 1.5; u < BLOCK - 1; u += 3.2) b.box('#f4ead6', X, .075, -u, .14, .02, 1.5);
+      if (!f || f.kind == 'puddle' || f.kind == 'icicle') for (let u = 1.5; u < BLOCK - 1; u += 3.2) b.box('#f4ead6', X, .075, -u, .14, .02, 1.5);
       for (const u of [22.75, 29.25]) for (let q = 0; q < 6; q++) b.box('#fbf5e8', X - 1.75 + q * .7, .065, -u, .38, .02, 1.35);
-      if (f) { if (f.kind == 'hill') hill(c, X); if (f.kind == 'stairs') stairs(c, X); if (f.kind == 'hole') hole(c, X, f.u); if (f.kind == 'works') works(c, X); if (f.kind == 'puddle') puddle(c, X, f.u); }
+      if (f) { if (f.kind == 'hill') hill(c, X); if (f.kind == 'stairs') stairs(c, X); if (f.kind == 'hole') hole(c, X + .48, f.u); if (f.kind == 'works') works(c, X); if (f.kind == 'puddle') puddle(c, X + .55, f.u); }
     });
     city.block(c, i, plan, X1, seed);
     // фонари, деревья и мелочи вдоль тротуаров
@@ -460,7 +460,9 @@ const World = (() => {
     // движение на поперечной улице
     const lanes = [];
     if (line) {
-      const span = Math.max(24, halfW + 6) + 8, dir = r.pick([1, -1]);
+      const span = Math.max(24, halfW + 6) + 8;
+      r(); // Сохраняем последовательность генератора старых маршрутов.
+      // Движение вправо проходит по ближней полосе, влево — по дальней.
       const mk = (u, d, ped) => {
         const track = rail && !ped;
         const doorSide = (u === line.lanes[0] ? 1 : -1) * d;
@@ -524,8 +526,8 @@ const World = (() => {
         const n = level < 1 ? 1 : 2; // в первых заказах машин меньше
         const has = u => stops.some(q => q.u === u);
         const near = n > 1 || has(LANES.carNear) || r.chance(.5);
-        if (near) mk(LANES.carNear, dir, 0);
-        if (!near || has(LANES.carFar) || n > 1 && r.chance(.45 + level * .08)) mk(LANES.carFar, -dir, 0);
+        if (near) mk(LANES.carNear, 1, 0);
+        if (!near || has(LANES.carFar) || n > 1 && r.chance(.45 + level * .08)) mk(LANES.carFar, -1, 0);
       }
       if (r.chance(.75)) mk(r.chance(.5) ? LANES.pedNear : LANES.pedFar, r.pick([1, -1]), 1);
     }
@@ -660,5 +662,5 @@ const World = (() => {
   const ball = () => mesh(cached('ball', b => { b.add(S.ball, '#e9e6dc', 0, 0, 0, .56, .56, .56); for (const [x, y, z] of [[0, .24, 0], [.2, .05, .13], [-.2, .05, .13], [0, .05, -.24], [.14, -.18, -.1], [-.14, -.18, -.1]]) b.add(S.ball, '#23252b', x, y, z, .17, .17, .17); }));
   function bird() { const g = new T.Group(), b = mesh(cached('bird', b => { b.add(S.cap, '#8d929b', 0, 0, .5, .34, 1, .3, -Math.PI / 2); b.add(S.ball, '#5b626e', 0, .06, -.62, .28, .28, .32); b.add(S.cone, '#c98a2b', 0, .04, -.75, .08, .2, .08, -Math.PI / 2); b.box('#5b626e', 0, 0, .62, .34, .04, .4); })), wg = cached('wing', b => { const P = [[0, -.2], [.55, -.34], [1.3, .3], [.62, .14], [0, .26]], y = .03, up = []; for (let i = 1; i < 4; i++) { const [a, c, d] = [P[0], P[i], P[i + 1]].map(p => [p[0], y, p[1]]), k = v => [v[0], -y, v[2]]; up.push([a, d, c], [k(a), k(c), k(d)]); } b.add(custom(up), '#8f959f', 0, 0, 0); b.add(S.box, '#4a505b', 1.0, .035, .12, .5, .02, .12, 0, -.75); }), l = mesh(wg), r = mesh(wg); r.rotation.y = Math.PI; g.add(b, l, r); g.userData.flap = t => { l.rotation.z = Math.sin(t) * .6; r.rotation.z = Math.sin(t) * .6; }; return g; }
 
-  return { BIKE_COL: { old: '#4f7480', city: '#b3262e', road: '#e6e6e2' }, K, flat, loft, sign, uTime, uWet, light, lamps, WORKS, T, SEG, BLOCK, STREETS, LANES, HILL, STAIR, THEMES, rng, chunk, heightAt, beast, ball, bird, courier, person, walker, mesh, Builder, S, matWorld, matObj, matGlow, matPool, poolGeo };
+  return { eaves: city.eaves, isRail: (seed, i) => !!transport.route(seed, i)?.tram, BIKE_COL: { old: '#4f7480', city: '#b3262e', road: '#e6e6e2' }, K, flat, loft, sign, uTime, uWet, light, lamps, WORKS, T, SEG, BLOCK, STREETS, LANES, HILL, STAIR, THEMES, rng, chunk, heightAt, beast, ball, bird, courier, person, walker, mesh, Builder, S, matWorld, matObj, matGlow, matPool, poolGeo };
 })();
