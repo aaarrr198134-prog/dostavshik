@@ -5,7 +5,7 @@ require('./harness.cjs')(async make => {
   const models = await p.evaluate(() => {
     Math.random = World.rng(777);
     window.check = (ok, desc) => { if (!ok) throw Error(desc); };
-    const seen = new Set(), cache = new Map();
+    const silhouettes = new Map(), checked = new Set(), cache = new Map();
     const sizes = {car:[2,.95,26],taxi:[2,.95,26],van:[2.5,1.05,32],bus:[3.7,1.1,38],tram:[3.7,1.1,38],scooter:[1.1,.45,16]};
     for (let seed=1;seed<=20;seed++) {
       const c = World.chunk(1,{feats:[null,null,null]},'old',15,3,seed,false);
@@ -15,13 +15,18 @@ require('./harness.cjs')(async make => {
         if (l.stop!==undefined) check(l.list.some(m=>m.type===(l.track?'tram':'bus')),'no service '+seed);
         for (const m of l.list) {
           const {model,doorSide,electric} = m.o.userData, geo = m.o.geometry;
-          seen.add(model);
           const [hl,hw,dmg] = sizes[m.type];
           check(m.hl===hl && m.hw===hw && m.dmg===dmg,'collision rules '+model);
           if (!geo.boundingBox) geo.computeBoundingBox();
           const {min,max} = geo.boundingBox;
           check(min.x>=-hl && max.x<=hl && min.z>=-hw && max.z<=hw,'outside hitbox '+model);
           check(Math.abs(min.y)<.001 && Number.isFinite(max.y),'bad height '+model);
+          if (!checked.has(geo)) {
+            for (const [name,attr] of Object.entries(geo.attributes))
+              check(attr.array.every(Number.isFinite),'invalid '+name+' on '+model);
+            silhouettes.set(model,{length:max.x-min.x,width:max.z-min.z,height:max.y-min.y});
+            checked.add(geo);
+          }
           check(geo.attributes.position.count/3<3500 && m.o.children.length===1,'mesh or headlights '+model);
           if(m.type==='bus' || m.type==='tram') {
             check(c.line===model && m.du===0 && m.o.position.z===-l.u,'off route '+seed);
@@ -40,10 +45,16 @@ require('./harness.cjs')(async make => {
     const finish = World.chunk(5,{feats:[],noTraffic:true},'winter',15,3,3,false);
     check(!finish.line && !finish.lanes.length && !finish.stops.length,'traffic at destination');
     finish.grp.userData.own.forEach(o=>o.dispose());
-    return [...seen].sort();
+    const size = id => silhouettes.get(id);
+    check(size('uaz469').height > size('vaz2121').height && size('uaz469').width > size('vaz2121').width,'UAZ and Niva silhouettes');
+    check(size('gaz24').length > size('vaz2106').length,'Volga too short');
+    check(size('gaz24-taxi').height > size('gaz24').height,'taxi roof light');
+    check(size('vaz2104').height > size('vaz2106').height,'estate roof rack');
+    return [...silhouettes.keys()].sort();
   });
   assert.deepEqual(models,['lm68m','ziu9','liaz677','ikarus260','gaz24','gaz24-taxi','vaz2106','vaz2104','raf2203','gaz53','izh','uaz469','vaz2121'].sort());
   console.log('PASS right-hand lanes and thirteen vehicle variants, collision bounds, wire alignment and reuse');
+  console.log('PASS finite vehicle geometry, distinct silhouettes and roof equipment');
   await p.evaluate(() => {
     const {tramNear,tramFar} = World.LANES;
     for (const half of [12,36]) for (const level of [0,6]) for (let seed=228;seed<=256;seed+=4) {
